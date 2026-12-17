@@ -101,7 +101,7 @@ jobs:
           name: Khatma-1.3.4-Verified-APK
           path: dist/
           retention-days: 14
-      - name: Create temporary direct APK handoff link
+      - name: Publish APK with verified temporary download URL
         run: |
           set -euo pipefail
           APK=dist/Khatma-1.3.4.apk
@@ -110,21 +110,26 @@ jobs:
           curl --fail --silent --show-error --location \
             --retry 2 --retry-all-errors --retry-delay 5 \
             --connect-timeout 30 --max-time 900 \
-            -X POST "https://tempfile.org/api/upload/local" \
-            -F "files=@$APK;type=application/vnd.android.package-archive" \
-            -F "expiryHours=48" \
-            -o /tmp/tempfile-upload.json
-          jq -e '.success == true and (.files | length > 0) and (.files[0].url | type == "string")' /tmp/tempfile-upload.json >/dev/null
-          URL=$(jq -r '.files[0].url' /tmp/tempfile-upload.json)
-          echo "Temporary APK download page (expires in 48 hours): $URL"
+            -T "$APK" \
+            -H "Max-Days: 2" \
+            "https://ul.sto.care" \
+            -o /tmp/sto-upload.json
+          cat /tmp/sto-upload.json
+          jq -e '.url | type == "string" and startswith("https://")' /tmp/sto-upload.json >/dev/null
+          URL=$(jq -r '.url' /tmp/sto-upload.json)
+          EXPIRES=$(jq -r '.expiresAt // "not provided"' /tmp/sto-upload.json)
+          echo "Temporary APK URL: $URL"
+          echo "Expires at: $EXPIRES"
           {
-            echo "## Temporary APK download"
+            echo "## Direct APK download"
             echo
             echo "Version: 1.3.4"
             echo
             echo "File size: $APK_SIZE bytes"
             echo
-            echo "This public link expires automatically after 48 hours:"
+            echo "Temporary link (expires after 2 days):"
             echo
             echo "$URL"
+            echo
+            echo "Expiry: $EXPIRES"
           } >> "$GITHUB_STEP_SUMMARY"
