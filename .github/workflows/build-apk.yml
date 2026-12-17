@@ -5,6 +5,10 @@ on:
   push:
     branches: [ main ]
 
+concurrency:
+  group: khatma-android-build
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -41,7 +45,8 @@ jobs:
       - name: Download high-resolution Warsh Tajweed Quran
         run: |
           mkdir -p app/src/main/assets/www
-          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
+          curl --fail --location --retry 2 --retry-all-errors --retry-delay 3 \
+            --connect-timeout 30 --max-time 240 \
             --output app/src/main/assets/www/quran.pdf \
             "https://archive.org/download/Warsh_Azraq/w_320_text.pdf"
           test "$(head -c 4 app/src/main/assets/www/quran.pdf)" = "%PDF"
