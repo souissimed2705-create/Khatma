@@ -145,18 +145,35 @@ jobs:
           APK_SIZE=$(stat -c%s "$APK")
           test "$APK_SIZE" -gt 60000000
           test "$APK_SIZE" -lt 200000000
-          URL=$(curl --fail --silent --show-error --retry 3 --retry-all-errors \
+
+          # Try 0x0.st first; it returns a direct file URL rather than a share-page archive.
+          URL=""
+          if URL=$(curl --fail --silent --show-error --retry 2 --retry-all-errors \
             --connect-timeout 30 --max-time 1800 \
-            -F "reqtype=fileupload" \
-            -F "fileToUpload=@$APK;filename=Khatma-1.3.4.apk;type=application/vnd.android.package-archive" \
-            "https://catbox.moe/user/api.php")
-          echo "Catbox returned: $URL"
-          case "$URL" in
-            https://files.catbox.moe/*) ;;
-            *) echo "Unexpected direct-download response"; exit 1 ;;
-          esac
-          # Some file hosts reject HEAD requests (HTTP 412) while serving normal downloads.
-          # The upload response itself is the direct URL; do not treat a blocked HEAD as upload failure.
+            -F "file=@$APK;filename=Khatma-1.3.4.apk" \
+            "https://0x0.st" 2>/tmp/0x0-upload-error.txt); then
+            case "$URL" in
+              https://0x0.st/*) echo "0x0.st upload accepted: $URL" ;;
+              *) echo "0x0.st returned an unexpected response: $URL"; URL="" ;;
+            esac
+          else
+            echo "0x0.st upload failed:"
+            cat /tmp/0x0-upload-error.txt || true
+          fi
+
+          # Fall back to Catbox if 0x0.st is unavailable.
+          if [ -z "$URL" ]; then
+            URL=$(curl --fail --silent --show-error --retry 2 --retry-all-errors \
+              --connect-timeout 30 --max-time 1800 \
+              -F "reqtype=fileupload" \
+              -F "fileToUpload=@$APK;filename=Khatma-1.3.4.apk;type=application/vnd.android.package-archive" \
+              "https://catbox.moe/user/api.php")
+            case "$URL" in
+              https://files.catbox.moe/*) ;;
+              *) echo "Unexpected Catbox response: $URL"; exit 1 ;;
+            esac
+          fi
+
           {
             echo "## Standalone APK download"
             echo
@@ -164,8 +181,8 @@ jobs:
             echo
             echo "APK bytes: $APK_SIZE"
             echo
-            echo "Direct file URL (not a ZIP archive):"
+            echo "Direct APK file URL:"
             echo
             echo "$URL"
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "Verified direct APK URL: $URL"
+          echo "Standalone APK URL: $URL"
