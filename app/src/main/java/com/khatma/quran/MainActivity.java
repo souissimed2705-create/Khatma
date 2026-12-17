@@ -64,10 +64,6 @@ public class MainActivity extends Activity {
                 public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, android.webkit.WebResourceRequest request) {
                     return assetLoader.shouldInterceptRequest(request.getUrl());
                 }
-                @Override
-                public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, String url) {
-                    return assetLoader.shouldInterceptRequest(url);
-                }
             });
             webView.setWebChromeClient(new WebChromeClient());
             setContentView(webView);
