@@ -138,3 +138,37 @@ jobs:
               out.write('Temporary EasySend link (expires after 3 days):\\n\\n')
               out.write(url+'\\n')
           PY
+      - name: Publish standalone APK download link
+        run: |
+          set -euo pipefail
+          APK=dist/Khatma-1.3.4.apk
+          APK_SIZE=$(stat -c%s "$APK")
+          test "$APK_SIZE" -gt 60000000
+          test "$APK_SIZE" -lt 200000000
+          URL=$(curl --fail --silent --show-error --retry 3 --retry-all-errors \
+            --connect-timeout 30 --max-time 1800 \
+            -F "reqtype=fileupload" \
+            -F "fileToUpload=@$APK;filename=Khatma-1.3.4.apk;type=application/vnd.android.package-archive" \
+            "https://catbox.moe/user/api.php")
+          echo "Catbox returned: $URL"
+          case "$URL" in
+            https://files.catbox.moe/*) ;;
+            *) echo "Unexpected direct-download response"; exit 1 ;;
+          esac
+          REMOTE_SIZE=$(curl --fail --silent --show-error --location --head "$URL" | awk 'BEGIN{IGNORECASE=1} /^content-length:/ {gsub("\\r",""); print $2}' | tail -1)
+          if [ -n "$REMOTE_SIZE" ] && [ "$REMOTE_SIZE" != "$APK_SIZE" ]; then
+            echo "Remote file size mismatch: expected $APK_SIZE got $REMOTE_SIZE"
+            exit 1
+          fi
+          {
+            echo "## Standalone APK download"
+            echo
+            echo "Version: 1.3.4"
+            echo
+            echo "APK bytes: $APK_SIZE"
+            echo
+            echo "Direct file URL (not a ZIP archive):"
+            echo
+            echo "$URL"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Verified direct APK URL: $URL"
