@@ -9,11 +9,9 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
-import android.webkit.WebResourceError;
 import android.widget.TextView;
 import android.widget.FrameLayout;
 import android.view.Gravity;
-import android.widget.Toast;
 import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewClientCompat;
 import android.os.Build;
@@ -83,15 +81,6 @@ public class MainActivity extends Activity {
                     return assetLoader.shouldInterceptRequest(request.getUrl());
                 }
 
-                @Override
-                public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                    super.onReceivedError(view, request, error);
-                    if (request.isForMainFrame() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        runOnUiThread(() -> Toast.makeText(MainActivity.this,
-                            "تعذّر تحميل واجهة التطبيق: " + error.getDescription(),
-                            Toast.LENGTH_LONG).show());
-                    }
-                }
             });
             webView.setWebChromeClient(new WebChromeClient());
             setContentView(webView);
