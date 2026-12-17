@@ -42,7 +42,7 @@ jobs:
           mkdir -p app/src/main/assets/www
           cp node_modules/pdfjs-dist/build/pdf.mjs app/src/main/assets/www/pdf.mjs
           cp node_modules/pdfjs-dist/build/pdf.worker.mjs app/src/main/assets/www/pdf.worker.mjs
-      - name: Download high-resolution Warsh Tajweed Quran
+      - name: Download higher-resolution Warsh Tajweed Quran
         run: |
           mkdir -p app/src/main/assets/www
           curl --fail --location --retry 2 --retry-all-errors --retry-delay 3 \
@@ -53,8 +53,8 @@ jobs:
           SIZE=$(stat -c%s app/src/main/assets/www/quran.pdf)
           test "$SIZE" -gt 50000000
           PAGES=$(pdfinfo app/src/main/assets/www/quran.pdf | awk '/^Pages:/ {print $2}')
-          echo "PDF pages: $PAGES"
-          test "$PAGES" = "604"
+          echo "Verified high-resolution PDF pages: $PAGES"
+          test "$PAGES" = "610"
           pdfimages -f 1 -l 1 -list app/src/main/assets/www/quran.pdf | head -12
           ls -lh app/src/main/assets/www/quran.pdf
       - name: Build debug APK
