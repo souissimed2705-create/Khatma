@@ -19,13 +19,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install Android platform
+      - name: Install Android platform and PDF inspection tools
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
         run: |
           yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
           /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -36,17 +38,19 @@ jobs:
           mkdir -p app/src/main/assets/www
           cp node_modules/pdfjs-dist/build/pdf.mjs app/src/main/assets/www/pdf.mjs
           cp node_modules/pdfjs-dist/build/pdf.worker.mjs app/src/main/assets/www/pdf.worker.mjs
-      - name: Download selected Warsh Quran PDF from Dropbox
-        env:
-          DROPBOX_SHARE_URL: https://www.dropbox.com/scl/fi/mb13ir4s4v7277udl7f2o/.pdf?rlkey=10o0h8x4jb97dqjt6pjcbw4sl&st=rmpzx3bi&dl=1
+      - name: Download high-resolution Warsh Tajweed Quran
         run: |
           mkdir -p app/src/main/assets/www
-          curl --fail --location --retry 3 --output app/src/main/assets/www/quran.pdf "$DROPBOX_SHARE_URL"
-          if [ "$(head -c 4 app/src/main/assets/www/quran.pdf)" != "%PDF" ]; then
-            echo "Dropbox did not return a PDF file. Check the shared link."
-            file app/src/main/assets/www/quran.pdf
-            exit 1
-          fi
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
+            --output app/src/main/assets/www/quran.pdf \
+            "https://archive.org/download/Warsh_Azraq/w_320_text.pdf"
+          test "$(head -c 4 app/src/main/assets/www/quran.pdf)" = "%PDF"
+          SIZE=$(stat -c%s app/src/main/assets/www/quran.pdf)
+          test "$SIZE" -gt 50000000
+          PAGES=$(pdfinfo app/src/main/assets/www/quran.pdf | awk '/^Pages:/ {print $2}')
+          echo "PDF pages: $PAGES"
+          test "$PAGES" = "604"
+          pdfimages -f 1 -l 1 -list app/src/main/assets/www/quran.pdf | head -12
           ls -lh app/src/main/assets/www/quran.pdf
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
