@@ -2,77 +2,119 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#11100e">
 <title>خَتْمَة القرآن الكريم</title>
 <style>
 :root{color-scheme:dark;--gold:#c9a45c;--bg:#11100e;--panel:#1d1b18;--muted:#aaa398}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f6f0e4;font-family:Tahoma,Arial,sans-serif}
-header{padding:18px 16px 12px;background:#171512;border-bottom:1px solid #413722}
-.brand{color:var(--gold);font-size:25px;font-weight:700}.sub{color:var(--muted);font-size:13px;margin-top:5px}
-main{padding:16px;max-width:760px;margin:auto}.card{background:var(--panel);border:1px solid #393329;border-radius:16px;padding:16px;margin:12px 0}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:#f6f0e4;font-family:Tahoma,Arial,sans-serif}
+button,input{font:inherit;border:0;border-radius:12px;padding:12px;background:var(--gold);color:#17130c;font-weight:bold}
+button{cursor:pointer}.muted{color:var(--muted)}#home{height:100%;overflow:auto}
+header{padding:18px 16px 12px;background:#171512;border-bottom:1px solid #413722}.brand{color:var(--gold);font-size:25px;font-weight:700}.sub{color:var(--muted);font-size:13px;margin-top:5px}
+main{padding:16px;max-width:760px;margin:auto}.card{background:var(--panel);border:1px solid #393329;border-radius:18px;padding:18px;margin:12px 0}
 h2{font-size:18px;margin:0 0 12px;color:var(--gold)}p{color:#d7d0c4;line-height:1.8}
-button,input,select{font:inherit;border-radius:10px;border:1px solid #675536;padding:12px;background:#26231e;color:#fff}
-button{background:var(--gold);color:#17130c;font-weight:bold;border:0;cursor:pointer}
 .actions{display:flex;gap:8px;flex-wrap:wrap}.actions button{flex:1;min-width:110px}
-input{width:100%;margin:6px 0}#reader{display:none}#pageCanvas{width:100%;height:auto;background:#fff;border-radius:8px;display:block}
-.nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0}
-.small{font-size:12px;color:var(--muted)}.progress{height:7px;background:#3a352d;border-radius:9px;overflow:hidden}.progress>i{display:block;height:100%;background:var(--gold);width:0}
-#status{color:var(--muted);font-size:13px;line-height:1.7}
+.progress{height:7px;background:#3a352d;border-radius:9px;overflow:hidden}.progress>i{display:block;height:100%;background:var(--gold);width:0}
+.small{font-size:12px;color:var(--muted)}#status{color:var(--muted);font-size:13px;line-height:1.7}
+#reader{display:none;position:fixed;inset:0;background:#0c0b09;z-index:5;flex-direction:column;touch-action:pan-y}
+#reader.active{display:flex}
+#readerTop,#readerBottom{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;background:rgba(25,23,19,.97);flex-shrink:0}
+#readerTop{border-bottom:1px solid #55452b}#readerBottom{border-top:1px solid #55452b}
+#readerTop button,#readerBottom button{min-width:54px;padding:10px 13px}
+#pageTitle{font-weight:bold;color:var(--gold);font-size:14px;text-align:center;flex:1}
+#pageArea{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:4px 6px;overflow:hidden;background:#171512}
+#pageCanvas{display:block;background:white;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;box-shadow:0 0 12px #000}
+#readerBottom{transition:opacity .18s}#reader.chrome-hidden #readerTop,#reader.chrome-hidden #readerBottom{display:none}
+#reader.chrome-hidden #pageArea{padding:0}
+#drawer{display:none;position:fixed;z-index:20;inset:0;background:#0009}
+#drawer.open{display:block}#drawerPanel{position:absolute;right:0;top:0;bottom:0;width:min(86vw,390px);background:#1d1b18;padding:18px;overflow:auto;border-left:1px solid #80683e}
+#drawerPanel h2{display:flex;justify-content:space-between;align-items:center}
+#surahList{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.surah{background:#302a20;color:#f5ead5;text-align:right;padding:10px;border:1px solid #51432b;border-radius:9px;font-size:13px}
+#pageInput{width:80px;background:#302a20;color:white;border:1px solid #80683e;text-align:center}
+#loading{position:absolute;color:#5b5144;font-size:14px}
 </style>
 </head>
 <body>
+<div id="home">
 <header><div class="brand">خَتْمَة</div><div class="sub">خَتْمَة القرآن الكريم</div></header>
-<main id="home">
+<main>
 <section class="card"><h2>أهلاً بك في خَتْمَة</h2><p>رفيقك لقراءة القرآن الكريم ومتابعة ختماتك، مع إمكانية إضافة مصاحف وروايات متعددة مستقبلاً.</p><div class="actions"><button id="continueBtn">مواصلة القراءة</button><button id="openBtn">فتح المصحف</button></div><p class="small" id="lastRead">لم تبدأ القراءة بعد.</p></section>
-<section class="card"><h2>متابعة الختمة</h2><p>سيُضاف هنا إنشاء الختمة وتحديد مدتها والورد اليومي وسجل الإنجاز.</p><div class="progress"><i id="progressBar"></i></div><p id="progressText" class="small">لم تُسجّل قراءة بعد.</p></section>
-<section class="card"><h2>المصاحف</h2><p>المصحف المتاح حالياً سيظهر هنا. صُمّم التطبيق ليستوعب أكثر من مصحف ورواية.</p><p id="status">جارٍ التحقق من ملف المصحف المدمج...</p></section>
-</main>
-<main id="reader">
-<div class="nav"><button id="backBtn">العودة</button><strong id="pageLabel">الصفحة</strong><button id="menuBtn">⋮</button></div>
-<div class="card" style="padding:8px"><canvas id="pageCanvas"></canvas></div>
-<div class="nav"><button id="prevBtn">السابق</button><span id="pageCount"></span><button id="nextBtn">التالي</button></div>
-<div class="card"><div class="actions"><button id="saveBtn">تسجيل القراءة</button><button id="homeBtn">الرئيسية</button></div><p class="small">يُحفظ آخر موضع قراءة تلقائياً على هذا الهاتف.</p></div>
-</main>
+<section class="card"><h2>متابعة الختمة</h2><p>ستضاف هنا أدوات إنشاء الختمة والورد اليومي وسجل الإنجاز.</p><div class="progress"><i id="progressBar"></i></div><p id="progressText" class="small">لم تُسجّل قراءة بعد.</p></section>
+<section class="card"><h2>المصاحف</h2><p>مصحف التجويد برواية ورش عن نافع من طريق الأزرق.</p><p id="status">جارٍ تحميل المصحف المدمج...</p></section>
+</main></div>
+<div id="reader">
+<div id="readerTop"><button id="backBtn">عودة</button><div id="pageTitle">مصحف ورش</div><button id="tocBtn">الفهرس</button><button id="settingsBtn">⚙</button></div>
+<div id="pageArea"><div id="loading">جارٍ تحميل الصفحة...</div><canvas id="pageCanvas"></canvas></div>
+<div id="readerBottom"><button id="prevBtn">السابق</button><span id="pageInfo">—</span><button id="nextBtn">التالي</button></div>
+</div>
+<div id="drawer"><div id="drawerPanel"><h2>فهرس السور <button id="closeDrawer">إغلاق</button></h2><p class="small">اختر السورة للانتقال إلى أول صفحة منها في هذا المصحف.</p><div id="surahList"></div></div></div>
 <script type="module">
 import * as pdfjsLib from './pdf.mjs';
 pdfjsLib.GlobalWorkerOptions.workerSrc='./pdf.worker.mjs';
-let pdf=null,current=1,last=Number(localStorage.getItem('khatma-last-page')||1);
+let pdf=null,current=Number(localStorage.getItem('khatma-last-page')||1),outlines=[];
 const $=id=>document.getElementById(id);
+const surahFallback=[
+['الفاتحة',1],['البقرة',2],['آل عمران',50],['النساء',77],['المائدة',106],['الأنعام',128],['الأعراف',151],['الأنفال',177],['التوبة',187],['يونس',208],['هود',221],['يوسف',235],['الرعد',249],['إبراهيم',255],['الحجر',262],['النحل',267],['الإسراء',282],['الكهف',293],['مريم',305],['طه',312],['الأنبياء',322],['الحج',332],['المؤمنون',342],['النور',350],['الفرقان',359],['الشعراء',367],['النمل',377],['القصص',385],['العنكبوت',396],['الروم',404],['لقمان',411],['السجدة',415],['الأحزاب',418],['سبأ',428],['فاطر',434],['يس',440],['الصافات',446],['ص',453],['الزمر',458],['غافر',467],['فصلت',477],['الشورى',483],['الزخرف',489],['الدخان',496],['الجاثية',499],['الأحقاف',502],['محمد',507],['الفتح',511],['الحجرات',515],['ق',518],['الذاريات',520],['الطور',523],['النجم',526],['القمر',528],['الرحمن',531],['الواقعة',534],['الحديد',537],['المجادلة',542],['الحشر',545],['الممتحنة',549],['الصف',551],['الجمعة',553],['المنافقون',554],['التغابن',556],['الطلاق',558],['التحريم',560],['الملك',562],['القلم',564],['الحاقة',566],['المعارج',568],['نوح',570],['الجن',572],['المزمل',574],['المدثر',575],['القيامة',577],['الإنسان',578],['المرسلات',580],['النبأ',582],['النازعات',583],['عبس',585],['التكوير',586],['الانفطار',587],['المطففين',587],['الانشقاق',589],['البروج',590],['الطارق',591],['الأعلى',591],['الغاشية',592],['الفجر',593],['البلد',594],['الشمس',595],['الليل',595],['الضحى',596],['الشرح',596],['التين',597],['العلق',597],['القدر',598],['البينة',598],['الزلزلة',599],['العاديات',599],['القارعة',600],['التكاثر',600],['العصر',601],['الهمزة',601],['الفيل',601],['قريش',602],['الماعون',602],['الكوثر',602],['الكافرون',603],['النصر',603],['المسد',603],['الإخلاص',604],['الفلق',604],['الناس',604]
+];
 async function loadPdf(){
  try{
-  const response=await fetch('./quran.pdf');
-  if(!response.ok) throw new Error('ملف المصحف غير موجود داخل التطبيق.');
-  const data=new Uint8Array(await response.arrayBuffer());
-  pdf=await pdfjsLib.getDocument({data}).promise;
-  $('status').textContent='المصحف جاهز للقراءة دون إنترنت. عدد صفحات ملف PDF: '+pdf.numPages;
-  $('pageCount').textContent='من '+pdf.numPages;
-  $('lastRead').textContent='آخر موضع محفوظ: صفحة PDF رقم '+last;
-  $('progressText').textContent='آخر صفحة محفوظة: '+last+' من '+pdf.numPages;
-  $('progressBar').style.width=Math.min(100,last/pdf.numPages*100)+'%';
- }catch(e){$('status').textContent=e.message+' (سيُفعّل بعد إرفاق ملف المصحف أثناء البناء).';}
+  const task=pdfjsLib.getDocument({url:'./quran.pdf',disableRange:true,disableStream:true});
+  pdf=await task.promise;
+  try{outlines=await pdf.getOutline()||[]}catch(e){}
+  $('status').textContent='المصحف جاهز دون إنترنت — '+pdf.numPages+' صفحة.';
+  $('pageInfo').textContent='1 / '+pdf.numPages;
+  $('lastRead').textContent='آخر موضع محفوظ: الصفحة '+current;
+  $('progressText').textContent='آخر صفحة محفوظة: '+current+' من '+pdf.numPages;
+  $('progressBar').style.width=Math.min(100,current/pdf.numPages*100)+'%';
+  buildIndex();
+ }catch(e){$('status').textContent='تعذر فتح ملف المصحف: '+(e.message||e);}
+}
+function buildIndex(){
+ const list=$('surahList');list.innerHTML='';
+ const entries=outlines.length?outlines.map(x=>({name:x.title,page:x.dest})):surahFallback.map(x=>({name:x[0],page:x[1]}));
+ for(const entry of entries){
+  const b=document.createElement('button');b.className='surah';b.textContent=entry.name;
+  b.onclick=async()=>{let p=entry.page;if(typeof p!=='number'){try{const d=await pdf.getDestination(p);const ref=d&&d[0];p=ref?await pdf.getPageIndex(ref)+1:1}catch(e){p=1}}closeIndex();showPage(p);};
+  list.appendChild(b);
+ }
 }
 async function showPage(n){
  if(!pdf)return;
- current=Math.max(1,Math.min(pdf.numPages,n));
- const page=await pdf.getPage(current),viewport=page.getViewport({scale:1.5});
- const canvas=$('pageCanvas'),ctx=canvas.getContext('2d');
- canvas.width=viewport.width;canvas.height=viewport.height;
- await page.render({canvasContext:ctx,viewport}).promise;
- $('pageLabel').textContent='صفحة PDF '+current;
- $('pageCount').textContent=current+' / '+pdf.numPages;
- localStorage.setItem('khatma-last-page',String(current));
- $('lastRead').textContent='آخر موضع محفوظ: صفحة PDF رقم '+current;
- $('progressText').textContent='آخر صفحة محفوظة: '+current+' من '+pdf.numPages;
- $('progressBar').style.width=(current/pdf.numPages*100)+'%';
+ current=Math.max(1,Math.min(pdf.numPages,n));$('loading').style.display='block';
+ try{
+  const page=await pdf.getPage(current),area=$('pageArea');
+  const base=page.getViewport({scale:1});
+  const maxW=Math.max(100,area.clientWidth-12),maxH=Math.max(100,area.clientHeight-12);
+  const scale=Math.min(maxW/base.width,maxH/base.height);
+  const viewport=page.getViewport({scale:scale*2});
+  const canvas=$('pageCanvas'),ctx=canvas.getContext('2d',{alpha:false});
+  canvas.width=Math.floor(viewport.width);canvas.height=Math.floor(viewport.height);
+  canvas.style.width=Math.floor(base.width*scale)+'px';canvas.style.height=Math.floor(base.height*scale)+'px';
+  await page.render({canvasContext:ctx,viewport}).promise;
+  $('pageInfo').textContent=current+' / '+pdf.numPages;
+  $('pageTitle').textContent='صفحة '+current;
+  localStorage.setItem('khatma-last-page',String(current));
+  $('lastRead').textContent='آخر موضع محفوظ: الصفحة '+current;
+  $('progressText').textContent='آخر صفحة محفوظة: '+current+' من '+pdf.numPages;
+  $('progressBar').style.width=(current/pdf.numPages*100)+'%';
+ }catch(e){$('status').textContent='تعذر عرض الصفحة: '+e.message;}
+ $('loading').style.display='none';
 }
-function reader(){ $('home').style.display='none';$('reader').style.display='block';showPage(last);}
-function home(){ $('reader').style.display='none';$('home').style.display='block';}
-$('openBtn').onclick=reader;$('continueBtn').onclick=reader;
-$('backBtn').onclick=home;$('homeBtn').onclick=home;
+function openReader(){if(!pdf){$('status').textContent='لا يزال المصحف قيد التحميل.';return;}$('home').style.display='none';$('reader').classList.add('active');showPage(current);}
+function closeReader(){$('reader').classList.remove('active','chrome-hidden');$('home').style.display='block';}
+function openIndex(){$('drawer').classList.add('open')}
+function closeIndex(){$('drawer').classList.remove('open')}
+$('openBtn').onclick=openReader;$('continueBtn').onclick=openReader;$('backBtn').onclick=closeReader;
 $('prevBtn').onclick=()=>showPage(current-1);$('nextBtn').onclick=()=>showPage(current+1);
-$('saveBtn').onclick=()=>{last=current;localStorage.setItem('khatma-last-page',String(current));alert('تم تسجيل موضع القراءة.');};
-$('menuBtn').onclick=()=>alert('تسجيل القراءة: اضغط الزر أسفل الصفحة لحفظ موضعك.');
+$('tocBtn').onclick=openIndex;$('closeDrawer').onclick=closeIndex;
+$('drawer').onclick=e=>{if(e.target===$('drawer'))closeIndex()};
+$('settingsBtn').onclick=()=>{const n=prompt('اكتب رقم الصفحة للانتقال إليها (1 - '+(pdf?pdf.numPages:604)+')',String(current));if(n!==null&&/^\d+$/.test(n))showPage(Number(n));};
+$('pageArea').addEventListener('click',()=>{$('reader').classList.toggle('chrome-hidden')});
+let sx=0,sy=0;
+$('pageArea').addEventListener('touchstart',e=>{sx=e.changedTouches[0].clientX;sy=e.changedTouches[0].clientY},{passive:true});
+$('pageArea').addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.2){showPage(current+(dx<0?1:-1));$('reader').classList.remove('chrome-hidden')}},{passive:true});
+window.addEventListener('resize',()=>{if($('reader').classList.contains('active'))showPage(current)});
 loadPdf();
 </script>
 </body></html>
