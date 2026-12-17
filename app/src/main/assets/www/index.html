@@ -66,7 +66,7 @@ function renderIndex(){const list=$('surahList');list.innerHTML='';surahs.forEac
 function openIndex(){$('drawer').classList.add('open');buildIndex();}
 function closeIndex(){$('drawer').classList.remove('open')}
 $('openBtn').onclick=openReader;$('continueBtn').onclick=openReader;$('backBtn').onclick=closeReader;$('prevBtn').onclick=()=>showPage(current-1,true);$('nextBtn').onclick=()=>showPage(current+1,true);$('tocBtn').onclick=openIndex;$('closeDrawer').onclick=closeIndex;$('drawer').onclick=e=>{if(e.target===$('drawer'))closeIndex()};
-$('settingsBtn').onclick=()=>{const n=prompt('اكتب رقم الصفحة (1 - '+pdf.numPages+')',String(current));if(n!==null&&/^\d+$/.test(n))showPage(Number(n),false)};
+$('settingsBtn').onclick=()=>{const n=prompt('اكتب رقم الصفحة القرآنية (1 - '+(pdf.numPages-6)+')',String(current-6));if(n!==null&&/^\d+$/.test(n))showPage(Number(n)+6,false)};
 $('pageArea').addEventListener('click',e=>{if(Math.abs(touchDx)>35)return;toggleBars()});
 let sx=0,sy=0,touchDx=0,tracking=false;
 $('pageArea').addEventListener('touchstart',e=>{sx=e.changedTouches[0].clientX;sy=e.changedTouches[0].clientY;touchDx=0;tracking=true},{passive:true});
