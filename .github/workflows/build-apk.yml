@@ -112,7 +112,7 @@ jobs:
             -D /tmp/tempsend-headers.txt -o /tmp/tempsend-body.txt \
             -F "file=@$APK;filename=Khatma-1.3.4.apk;type=application/vnd.android.package-archive" \
             -F "expire=172800" \
-            "https://www.tempsend.com/send" || STATUS=$?
+            "https://tempsend.com/send" || STATUS=$?
           STATUS=${STATUS:-0}
           cat /tmp/tempsend-headers.txt
           test "$STATUS" -eq 0 -o "$STATUS" -eq 47
