@@ -107,16 +107,6 @@ jobs:
           APK=dist/Khatma-1.3.4.apk
           APK_SIZE=$(stat -c%s "$APK")
           test "$APK_SIZE" -lt 1000000000
-          curl --fail --silent --show-error --connect-timeout 30 --max-time 60 \
-            "https://easysend.co/api/v1/health" -o /tmp/easysend-health.json
-          python3 - <<'PY'
-          import json
-          with open('/tmp/easysend-health.json') as f:
-              data=json.load(f)
-          if data.get('success') is not True or data.get('status') != 'ok':
-              raise SystemExit('EasySend health check failed')
-          print('EasySend API health check passed')
-          PY
           HTTP_CODE=$(curl --silent --show-error --connect-timeout 30 --max-time 1800 \
             -o /tmp/easysend-upload.json -w "%{http_code}" \
             -F "files[]=@$APK;filename=Khatma-1.3.4.apk;type=application/vnd.android.package-archive" \
@@ -124,18 +114,17 @@ jobs:
           echo "EasySend upload HTTP status: $HTTP_CODE"
           test "$HTTP_CODE" = "201"
           python3 - <<'PY'
-          import json, os, sys, urllib.request
+          import json, os, urllib.request
+          expected=os.path.getsize('dist/Khatma-1.3.4.apk')
           with open('/tmp/easysend-upload.json') as f:
               data=json.load(f)
           if data.get('success') is not True:
               raise SystemExit('EasySend reported upload failure')
-          bundle=data.get('bundle') or {}
-          url=bundle.get('share_url')
-          code=bundle.get('short_code')
-          files=bundle.get('files') or []
-          expected=os.path.getsize('dist/Khatma-1.3.4.apk')
-          match=next((x for x in files if x.get('original_name')=='Khatma-1.3.4.apk'), None)
-          if not url or not code or not match:
+          code=data.get('short_code')
+          share_path=data.get('share_url')
+          files=data.get('files') or []
+          match=next((x for x in files if x.get('name')=='Khatma-1.3.4.apk'), None)
+          if not code or not share_path or not match:
               raise SystemExit('EasySend response did not include the expected APK share link')
           if int(match.get('size', -1)) != expected:
               raise SystemExit('Uploaded APK size does not match the built APK')
@@ -144,9 +133,10 @@ jobs:
               info=json.load(response)
           if info.get('success') is not True:
               raise SystemExit('Could not verify the uploaded bundle')
-          verified=next((x for x in (info.get('bundle') or {}).get('files', []) if x.get('original_name')=='Khatma-1.3.4.apk'), None)
+          verified=next((x for x in (info.get('files') or []) if x.get('name')=='Khatma-1.3.4.apk'), None)
           if not verified or int(verified.get('size', -1)) != expected:
               raise SystemExit('EasySend stored-file verification failed')
+          url='https://easysend.co'+share_path
           print('Verified uploaded APK size:', expected)
           print('Temporary APK share link:', url)
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as out:
