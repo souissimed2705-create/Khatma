@@ -92,7 +92,9 @@ async function prepareDragPage(st){
  await st.promise;
 }
 async function finishDrag(commit){
- const st=dragState;if(!st)return;dragState=null;
+ const st=dragState;if(!st)return;
+ if(st.moved&&!st.failed&&st.promise&&!st.ready)await st.promise;
+ if(dragState!==st)return;dragState=null;
  if(!st.moved||st.vertical||st.failed||!st.ready){if(st.moved&&st.oldLayer){st.oldLayer.style.transition='transform 150ms ease';st.oldLayer.style.transform='translateX(0px)';if(st.newLayer){st.newLayer.style.transition='transform 150ms ease';st.newLayer.style.transform=st.target>st.from?'translateX(100%)':'translateX(-100%)';await new Promise(r=>setTimeout(r,160));st.newLayer.style.display='none';st.newLayer.style.transition='none';}st.oldLayer.style.transition='none';}return;}
  const width=pageArea.clientWidth||window.innerWidth,elapsed=Math.max(1,Date.now()-st.started),velocity=Math.abs(st.dx)/elapsed;
  const complete=commit&&(Math.abs(st.dx)>width*.22||velocity>.48);
