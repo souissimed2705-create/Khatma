@@ -104,7 +104,8 @@ jobs:
           name: Khatma-1.3.7-Verified-APK
           path: dist/
           retention-days: 14
-      - name: Publish APK through EasySend
+      - name: Publish APK through EasySend (optional mirror)
+        continue-on-error: true
         run: |
           set -euo pipefail
           APK=dist/Khatma-1.3.7.apk
