@@ -1,0 +1,9 @@
+{
+  "name": "khatma-quran",
+  "version": "1.0.0",
+  "private": true,
+  "description": "خَتْمَة القرآن الكريم",
+  "dependencies": {
+    "pdfjs-dist": "4.10.38"
+  }
+}
