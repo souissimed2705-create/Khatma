@@ -45,34 +45,59 @@ jobs:
       - name: Download higher-resolution Warsh Tajweed Quran
         run: |
           mkdir -p app/src/main/assets/www
-          curl --fail --location --retry 2 --retry-all-errors --retry-delay 3 \
-            --connect-timeout 30 --max-time 240 \
+          curl --fail --location --retry 3 --retry-all-errors --retry-delay 3 \
+            --connect-timeout 30 --max-time 300 \
             --output app/src/main/assets/www/quran.pdf \
             "https://archive.org/download/Warsh_Azraq/w_320_text.pdf"
           test "$(head -c 4 app/src/main/assets/www/quran.pdf)" = "%PDF"
           SIZE=$(stat -c%s app/src/main/assets/www/quran.pdf)
+          echo "Downloaded Quran PDF bytes: $SIZE"
           test "$SIZE" -gt 50000000
           PAGES=$(pdfinfo app/src/main/assets/www/quran.pdf | awk '/^Pages:/ {print $2}')
-          echo "Verified high-resolution PDF pages: $PAGES"
+          echo "Verified source PDF pages: $PAGES"
           test "$PAGES" = "610"
           pdfimages -f 1 -l 1 -list app/src/main/assets/www/quran.pdf | head -12
           ls -lh app/src/main/assets/www/quran.pdf
-      - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
-      - name: Verify APK package, alignment, and Android signature
+      - name: Build APK
+        run: gradle --no-daemon clean assembleDebug
+      - name: Verify APK, embedded Quran, alignment, and signature
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
+          set -euo pipefail
           APK=app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
           unzip -t "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK"
-          sha256sum "$APK"
-      - name: Upload APK artifact
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/apk-badging.txt
+          grep -q "com.khatma.quran" /tmp/apk-badging.txt
+          grep -q "versionCode='9'" /tmp/apk-badging.txt
+          grep -q "versionName='1.3.4'" /tmp/apk-badging.txt
+          unzip -p "$APK" assets/www/quran.pdf > /tmp/quran-from-apk.pdf
+          test "$(head -c 4 /tmp/quran-from-apk.pdf)" = "%PDF"
+          EMBEDDED_PAGES=$(pdfinfo /tmp/quran-from-apk.pdf | awk '/^Pages:/ {print $2}')
+          echo "Verified PDF pages inside final APK: $EMBEDDED_PAGES"
+          test "$EMBEDDED_PAGES" = "610"
+          APK_SIZE=$(stat -c%s "$APK")
+          echo "Final APK bytes: $APK_SIZE"
+          test "$APK_SIZE" -gt 60000000
+          mkdir -p dist
+          cp "$APK" dist/Khatma-1.3.4.apk
+          sha256sum dist/Khatma-1.3.4.apk | tee dist/SHA256SUMS.txt
+          {
+            echo "App: Khatma Quran"
+            echo "Version: 1.3.4"
+            echo "Version code: 9"
+            echo "Package: com.khatma.quran"
+            echo "Embedded Warsh PDF pages: $EMBEDDED_PAGES"
+            echo "APK bytes: $APK_SIZE"
+            echo "Commit: $GITHUB_SHA"
+          } > dist/BUILD-INFO.txt
+          unzip -t dist/Khatma-1.3.4.apk
+      - name: Upload verified APK and checksums
         uses: actions/upload-artifact@v4
         with:
-          name: Khatma-Android-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Khatma-1.3.4-Verified-APK
+          path: dist/
           retention-days: 14
