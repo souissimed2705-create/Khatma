@@ -33,6 +33,10 @@ public final class AlarmScheduler {
     public static void scheduleFromPrefs(Context context) {
         android.content.SharedPreferences p = context.getSharedPreferences("khatma_reminder", Context.MODE_PRIVATE);
         if (!p.getBoolean("enabled", false)) return;
+        if (Build.VERSION.SDK_INT >= 31) {
+            AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+            if (!manager.canScheduleExactAlarms()) return;
+        }
         int hour = p.getInt("hour", 9), minute = p.getInt("minute", 0);
         int days = p.getInt("days", 30);
         String startDate = p.getString("startDate", "");
