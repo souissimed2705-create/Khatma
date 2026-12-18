@@ -7,8 +7,7 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
 import android.media.AudioAttributes;
-import android.media.AudioFormat;
-import android.media.AudioTrack;
+import android.media.MediaPlayer;
 import android.os.Build;
 import android.os.IBinder;
 import androidx.core.app.NotificationCompat;
@@ -20,7 +19,7 @@ import java.util.Locale;
 public class AlarmService extends Service {
     private static final String CHANNEL = "khatma_daily_wird_v2";
     private static final int NOTIFICATION_ID = 4108;
-    private AudioTrack melody;
+    private MediaPlayer melody;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -36,7 +35,7 @@ public class AlarmService extends Service {
         String startDate = intent == null ? "" : intent.getStringExtra("startDate");
         String pages = todayPages(days, startDate);
         startForeground(NOTIFICATION_ID, buildNotification(pages));
-        startOriginalMelody();
+        startQuranAlarmAudio();
         return START_STICKY;
     }
 
@@ -118,44 +117,20 @@ public class AlarmService extends Service {
         }
     }
 
-    // Original gentle ambient melody composed for Khatma: warm sustained tones, not a bell or copied Ramadan recording.
-    private void startOriginalMelody() {
+    // Play the user's selected Quran reminder recording in a continuous loop.
+    private void startQuranAlarmAudio() {
         if (melody != null) return;
         try {
-            final int rate = 22050;
-            final double[] notes = {261.63, 329.63, 392.00, 349.23, 329.63, 293.66, 349.23, 261.63};
-            final int noteLength = rate * 2;
-            final int total = noteLength * notes.length;
-            short[] pcm = new short[total];
-            for (int i = 0; i < total; i++) {
-                int n = i / noteLength;
-                int local = i % noteLength;
-                double t = local / (double) rate;
-                double whole = i / (double) total;
-                double fadeIn = Math.min(1.0, i / (rate * 1.1));
-                double fadeOut = Math.min(1.0, (total - i) / (rate * 1.4));
-                double phrase = Math.min(1.0, local / (rate * 0.32))
-                    * Math.min(1.0, (noteLength - local) / (rate * 0.42));
-                double base = Math.sin(2 * Math.PI * notes[n] * t);
-                double warm = 0.18 * Math.sin(2 * Math.PI * notes[n] * 0.5 * t);
-                double airy = 0.07 * Math.sin(2 * Math.PI * notes[n] * 1.5 * t);
-                double lowBed = 0.10 * Math.sin(2 * Math.PI * 130.81 * whole * 16.0);
-                double sample = (base * 0.42 + warm + airy + lowBed) * phrase * fadeIn * fadeOut * 0.34;
-                pcm[i] = (short)(Math.max(-1, Math.min(1, sample)) * Short.MAX_VALUE);
+            AudioAttributes attributes = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build();
+            melody = MediaPlayer.create(this, R.raw.ya_hamel_al_quran, attributes);
+            if (melody != null) {
+                melody.setLooping(true);
+                melody.setVolume(1.0f, 1.0f);
+                melody.start();
             }
-            int min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
-            melody = new AudioTrack.Builder()
-                .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                .setAudioFormat(new AudioFormat.Builder().setSampleRate(rate)
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                .setBufferSizeInBytes(Math.max(min, pcm.length * 2))
-                .setTransferMode(AudioTrack.MODE_STATIC).build();
-            melody.write(pcm, 0, pcm.length);
-            melody.setLoopPoints(0, pcm.length, -1);
-            melody.setVolume(0.62f);
-            melody.play();
         } catch (Exception ignored) {
             if (melody != null) {
                 try { melody.release(); } catch (Exception ignoredAgain) { }
@@ -166,7 +141,8 @@ public class AlarmService extends Service {
 
     @Override public void onDestroy() {
         if (melody != null) {
-            try { melody.stop(); melody.release(); } catch (Exception ignored) { }
+            try { if (melody.isPlaying()) melody.stop(); } catch (Exception ignored) { }
+            try { melody.release(); } catch (Exception ignored) { }
             melody = null;
         }
         stopForeground(true);
