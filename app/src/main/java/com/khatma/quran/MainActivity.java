@@ -9,7 +9,6 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
-import android.widget.TextView;
 import androidx.webkit.WebViewAssetLoader;
 
 public class MainActivity extends Activity {
@@ -28,7 +27,7 @@ public class MainActivity extends Activity {
     }
 
     private void showError(Throwable t) {
-        TextView message = new TextView(this);
+        android.widget.TextView message = new android.widget.TextView(this);
         message.setText("تعذّر تشغيل خَتْمَة\n\n" + t.getClass().getSimpleName() + "\n" + String.valueOf(t.getMessage()));
         message.setTextColor(Color.WHITE);
         message.setTextSize(18);
@@ -49,6 +48,7 @@ public class MainActivity extends Activity {
 
             webView = new WebView(this);
             webView.setBackgroundColor(Color.rgb(9, 8, 7));
+            webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
             WebSettings settings = webView.getSettings();
             settings.setJavaScriptEnabled(true);
             settings.setDomStorageEnabled(true);
@@ -56,6 +56,8 @@ public class MainActivity extends Activity {
             settings.setAllowContentAccess(false);
             settings.setBuiltInZoomControls(false);
             settings.setDisplayZoomControls(false);
+            settings.setSupportZoom(false);
+            settings.setLoadsImagesAutomatically(true);
             settings.setLoadWithOverviewMode(true);
             settings.setUseWideViewPort(true);
 
@@ -87,8 +89,16 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) webView.goBack();
-        else super.onBackPressed();
+        if (webView == null) {
+            super.onBackPressed();
+            return;
+        }
+        webView.evaluateJavascript(
+            "window.khatmaHandleBack ? window.khatmaHandleBack() : false",
+            value -> {
+                if (!"true".equals(value)) finish();
+            }
+        );
     }
 
     @Override
