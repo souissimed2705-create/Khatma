@@ -161,7 +161,7 @@ function openPlan(){
  const p=featureState.plan||{};
  showPanel('خطة الختمة','<p>اختر مدة الختمة وتاريخ بدايتها. يوزع التطبيق صفحات المصحف الـ604 بالتساوي قدر الإمكان، دون تقريب ثابت يسبب زيادة أو نقصاً.</p><label>عدد الأيام</label><input id="planDays" type="number" min="1" max="365" value="'+(p.days||30)+'"><label>تاريخ بداية الخطة</label><input id="planStart" type="date" value="'+safeText(p.start||localDateISO())+'"><label>موعد التنبيه اليومي</label><input id="reminderTime" type="time" value="'+safeText(p.reminderTime||'09:00')+'"><label style="display:flex;align-items:center;gap:8px"><input id="enableReminder" type="checkbox" checked style="width:auto;margin:0"> تفعيل التنبيه اليومي للورد</label><div class="feature-row"><button class="primary" id="savePlan">حفظ الخطة</button><button id="removePlan">إلغاء الخطة</button></div>');
  $('savePlan').onclick=()=>{const days=Math.max(1,Math.min(365,Number($('planDays').value)||30));const start=$('planStart').value||localDateISO();const reminderTime=$('reminderTime').value||'09:00';featureState.plan={days,start,reminderTime};saveFeatureState();const enabled=$('enableReminder').checked;const [hour,minute]=reminderTime.split(':').map(Number);if(window.AndroidReminder){if(enabled)window.AndroidReminder.scheduleDailyReminder(hour,minute,days,start);else window.AndroidReminder.disableDailyReminder();}closePanel();};
- $('removePlan').onclick=()=>{delete featureState.plan;saveFeatureState();closePanel();};
+ $('removePlan').onclick=()=>{delete featureState.plan;if(window.AndroidReminder)window.AndroidReminder.disableDailyReminder();saveFeatureState();closePanel();};
 }
 function openToday(){
  const p=featureState.plan;if(!p){openPlan();return;}
