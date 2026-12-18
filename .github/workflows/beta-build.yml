@@ -4,6 +4,8 @@ on:
   workflow_dispatch:
   push:
     branches: [ beta/1.5.0 ]
+  pull_request:
+    branches: [ main ]
 
 concurrency:
   group: khatma-android-beta-1-5-0
