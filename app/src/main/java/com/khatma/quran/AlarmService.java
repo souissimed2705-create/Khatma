@@ -18,7 +18,7 @@ import java.util.Date;
 import java.util.Locale;
 
 public class AlarmService extends Service {
-    private static final String CHANNEL = "khatma_daily_wird";
+    private static final String CHANNEL = "khatma_daily_wird_v2";
     private static final int NOTIFICATION_ID = 4108;
     private AudioTrack melody;
 
