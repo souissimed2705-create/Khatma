@@ -176,7 +176,7 @@ jobs:
           print('Temporary APK share link:', url)
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as out:
               out.write('## Direct APK download\\n\\n')
-              out.write('Version: 1.5.0-beta1\\n\\n')
+              out.write('Version: 1.6.0-beta1\\n\\n')
               out.write(f'File size: {expected} bytes\\n\\n')
               out.write('Temporary EasySend link (expires after 3 days):\\n\\n')
               out.write(url+'\\n')
@@ -184,11 +184,11 @@ jobs:
       - name: Publish build summary
         run: |
           {
-            echo "## خَتْمَة — Beta 1"
+            echo "## خَتْمَة — Beta 1.6.0"
             echo
             echo "The APK, checksum, and build information are available in the workflow artifact."
             echo
             echo "Package: com.khatma.quran"
-            echo "Version: 1.5.0-beta1"
+            echo "Version: 1.6.0-beta1"
             echo "Commit: $GITHUB_SHA"
           } >> "$GITHUB_STEP_SUMMARY"
