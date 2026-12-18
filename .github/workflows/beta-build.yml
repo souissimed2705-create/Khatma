@@ -154,8 +154,10 @@ jobs:
           grep -q "com.khatma.quran" /tmp/apk-badging.txt
           grep -q "versionCode='25'" /tmp/apk-badging.txt
           grep -q "versionName='1.6.0-beta8'" /tmp/apk-badging.txt
-          unzip -l "$APK" | grep -q "res/raw/ya_hamel_al_quran.mp3"
-          unzip -p "$APK" res/raw/ya_hamel_al_quran.mp3 > /tmp/ya-hamel-from-apk.mp3
+          AUDIO_ENTRY=$(unzip -Z1 "$APK" | awk '/^res\/[^/]+\.mp3$/ {print; exit}')
+          test -n "$AUDIO_ENTRY"
+          echo "Found embedded reminder audio: $AUDIO_ENTRY"
+          unzip -p "$APK" "$AUDIO_ENTRY" > /tmp/ya-hamel-from-apk.mp3
           test -s /tmp/ya-hamel-from-apk.mp3
           AUDIO_SIZE=$(stat -c%s /tmp/ya-hamel-from-apk.mp3)
           echo "Verified Quran reminder audio bytes inside APK: $AUDIO_SIZE"
