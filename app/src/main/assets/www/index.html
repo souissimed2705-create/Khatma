@@ -97,7 +97,7 @@ button:before{
   background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0));
   pointer-events:none;z-index:-1;
 }
-button:active{
+button:active,button.khatma-pressed{
   transform:translateY(4px);
   box-shadow:0 3px 0 #765629,0 5px 10px rgba(0,0,0,.28),inset 0 2px 5px rgba(76,49,13,.22);
   filter:saturate(1.08) brightness(.98);
@@ -148,6 +148,13 @@ button:disabled{opacity:.48;filter:grayscale(.35);transform:none;box-shadow:0 3p
   border-radius:13px;min-height:46px;
   box-shadow:inset 0 3px 8px rgba(0,0,0,.34),0 1px 0 rgba(255,255,255,.05);
 }
+/* Reliable tactile feedback for Android WebView touch input. */
+button.khatma-pressed,.surah.khatma-pressed{
+  transform:translateY(4px) scale(.985)!important;
+  filter:saturate(1.12) brightness(.96)!important;
+  box-shadow:0 2px 0 #765629,0 4px 8px rgba(0,0,0,.3),inset 0 3px 6px rgba(45,30,8,.28)!important;
+}
+button:focus-visible{outline:2px solid #f2d99b;outline-offset:3px}
 @media (prefers-reduced-motion:reduce){button{transition:none}}
 
 
@@ -302,6 +309,24 @@ $('featureClose').onclick=closePanel;$('featurePanel').addEventListener('click',
 window.khatmaOpenToday=()=>openToday();
 $('toolsBtn').onclick=openTools;$('readerSaveBtn').onclick=saveCurrentPage;updateFeaturesUI();
 
+// Make press feedback reliable on touch screens, including dynamically-created buttons.
+let pressedButton=null;
+function setPressedButton(button){
+ if(pressedButton&&pressedButton!==button)pressedButton.classList.remove('khatma-pressed');
+ pressedButton=button||null;
+ if(pressedButton&&!pressedButton.disabled)pressedButton.classList.add('khatma-pressed');
+}
+document.addEventListener('pointerdown',e=>{
+ const button=e.target&&e.target.closest?e.target.closest('button'):null;
+ if(button&&!button.disabled)setPressedButton(button);
+},true);
+const clearPressed=()=>setPressedButton(null);
+document.addEventListener('pointerup',clearPressed,true);
+document.addEventListener('pointercancel',clearPressed,true);
+document.addEventListener('pointerout',e=>{
+ if(pressedButton&&e.target===pressedButton&&!pressedButton.contains(e.relatedTarget))clearPressed();
+},true);
+document.addEventListener('click',()=>{clearPressed();},true);
 window.khatmaHandleBack=()=>{
  if($('featurePanel').classList.contains('open')){closePanel();return true;}
  if($('drawer').classList.contains('open')){closeIndex();return true;}
