@@ -50,7 +50,8 @@ public class AlarmActivity extends Activity {
         root.addView(title, new LinearLayout.LayoutParams(-1, -2));
 
         TextView sub = new TextView(this);
-        sub.setText("خذ وقتك مع كتاب الله");
+        String pages = getIntent().getStringExtra("wird_pages");
+        sub.setText(pages == null ? "خذ وقتك مع كتاب الله" : pages);
         sub.setTextColor(Color.rgb(218, 180, 99));
         sub.setTextSize(18);
         sub.setGravity(Gravity.CENTER);
