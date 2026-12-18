@@ -31,103 +31,99 @@ public class MainActivity extends Activity {
     private static final int REQUEST_NOTIFICATIONS = 4109;
     private static final String PERMISSION_PREFS = "khatma_permission_setup";
 
-    private void scheduleReminderIfAllowed() {
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
+    private boolean permissionDialogVisible = false;
+
+    private boolean reminderPermissionsGranted() {
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false;
         if (Build.VERSION.SDK_INT >= 31) {
             AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
-            if (!am.canScheduleExactAlarms()) return;
+            if (am != null && !am.canScheduleExactAlarms()) return false;
         }
-        AlarmScheduler.scheduleFromPrefs(this);
+        if (Build.VERSION.SDK_INT >= 34) {
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm != null && !nm.canUseFullScreenIntent()) return false;
+        }
+        return true;
     }
 
-    // Ask for reminder-related access once, when the app is first opened.
+    private void scheduleReminderIfAllowed() {
+        if (reminderPermissionsGranted()) AlarmScheduler.scheduleFromPrefs(this);
+    }
+
+    // Guide the user through only the permissions Android actually requires.
+    // Battery-optimization exemption is optional and is deliberately not part of this flow.
     private void continueFirstLaunchPermissionSetup() {
         SharedPreferences p = getSharedPreferences(PERMISSION_PREFS, MODE_PRIVATE);
         if (p.getBoolean("complete", false)) return;
 
         if (Build.VERSION.SDK_INT >= 33
-                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                && !p.getBoolean("notification_prompted", false)) {
-            p.edit().putBoolean("notification_prompted", true).apply();
-            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQUEST_NOTIFICATIONS);
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            if (!p.getBoolean("notification_requested", false)) {
+                p.edit().putBoolean("notification_requested", true).apply();
+                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQUEST_NOTIFICATIONS);
+                return;
+            }
+            showPermissionDialog("السماح بالإشعارات",
+                "يلزم السماح بالإشعارات حتى يصل تذكير الورد ويستطيع Android إظهار شاشة التنبيه.",
+                () -> {
+                    Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                    i.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                    startActivity(i);
+                });
             return;
         }
 
         if (Build.VERSION.SDK_INT >= 31) {
             AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
-            if (!am.canScheduleExactAlarms() && !p.getBoolean("exact_prompted", false)) {
-                p.edit().putBoolean("exact_prompted", true).apply();
-                try {
-                    startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                        Uri.parse("package:" + getPackageName())));
-                    return;
-                } catch (Exception ignored) { }
+            if (am != null && !am.canScheduleExactAlarms()) {
+                showPermissionDialog("السماح بالتنبيه في وقته",
+                    "فعّل السماح بالمنبّهات الدقيقة لتصل رسالة الورد في الموعد الذي اخترته.",
+                    () -> startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                        Uri.parse("package:" + getPackageName()))));
+                return;
             }
         }
 
         if (Build.VERSION.SDK_INT >= 34) {
             NotificationManager nm = getSystemService(NotificationManager.class);
-            if (nm != null && !nm.canUseFullScreenIntent() && !p.getBoolean("fullscreen_prompted", false)) {
-                p.edit().putBoolean("fullscreen_prompted", true).apply();
-                try {
-                    startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
-                        Uri.parse("package:" + getPackageName())));
-                    return;
-                } catch (Exception ignored) { }
-            }
-        }
-
-        if (Build.VERSION.SDK_INT >= 23) {
-            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-            if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName())
-                    && !p.getBoolean("battery_prompted", false)) {
-                p.edit().putBoolean("battery_prompted", true).apply();
-                new AlertDialog.Builder(this)
-                    .setTitle("السماح بالتنبيه في موعده")
-                    .setMessage("للمحافظة على وصول تذكير القرآن في وقته، يُستحسن السماح لتطبيق خَتْمَة بالعمل دون تقييد البطارية. هل تريد فتح إعداد السماح؟")
-                    .setPositiveButton("فتح الإعدادات", (dialog, which) -> {
-                        try {
-                            Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                Uri.parse("package:" + getPackageName()));
-                            startActivity(intent);
-                        } catch (Exception ignored) {
-                            try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
-                            catch (Exception ignoredAgain) { }
-                        }
-                    })
-                    .setNegativeButton("ليس الآن", (dialog, which) -> {
-                        p.edit().putBoolean("complete", true).apply();
-                    })
-                    .setOnCancelListener(dialog -> p.edit().putBoolean("complete", true).apply())
-                    .show();
+            if (nm != null && !nm.canUseFullScreenIntent()) {
+                showPermissionDialog("السماح بملء الشاشة",
+                    "فعّل السماح بعرض تنبيهات خَتْمَة بملء الشاشة حتى تظهر واجهة الورد فوق شاشة القفل.",
+                    () -> startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                        Uri.parse("package:" + getPackageName()))));
                 return;
             }
         }
+
         p.edit().putBoolean("complete", true).apply();
+        scheduleReminderIfAllowed();
+    }
+
+    private void showPermissionDialog(String title, String message, Runnable openSettings) {
+        if (permissionDialogVisible || isFinishing()) return;
+        permissionDialogVisible = true;
+        new AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton("السماح الآن", (dialog, which) -> {
+                permissionDialogVisible = false;
+                try { openSettings.run(); }
+                catch (Exception ignored) {
+                    new AlertDialog.Builder(this)
+                        .setMessage("تعذّر فتح صفحة الصلاحية تلقائياً. افتح إعدادات التطبيق وفعّل الصلاحية المطلوبة.")
+                        .setPositiveButton("حسناً", null).show();
+                }
+            })
+            .setNegativeButton("لاحقاً", (dialog, which) -> permissionDialogVisible = false)
+            .setOnCancelListener(dialog -> permissionDialogVisible = false)
+            .show();
     }
 
     private void ensureReminderSetup() {
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQUEST_NOTIFICATIONS);
-            return;
-        }
-        if (Build.VERSION.SDK_INT >= 31) {
-            AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
-            if (!am.canScheduleExactAlarms()) {
-                try { startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName()))); }
-                catch (Exception ignored) { }
-                return;
-            }
-        }
-        if (Build.VERSION.SDK_INT >= 34) {
-            NotificationManager notifications = getSystemService(NotificationManager.class);
-            if (notifications != null && !notifications.canUseFullScreenIntent()) {
-                try { startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + getPackageName()))); }
-                catch (Exception ignored) { }
-                return;
-            }
-        }
-        scheduleReminderIfAllowed();
+        getSharedPreferences(PERMISSION_PREFS, MODE_PRIVATE).edit().putBoolean("complete", false).apply();
+        continueFirstLaunchPermissionSetup();
+        if (reminderPermissionsGranted()) scheduleReminderIfAllowed();
     }
 
     private class ReminderBridge {
@@ -249,7 +245,12 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQUEST_NOTIFICATIONS) {
-            continueFirstLaunchPermissionSetup();
+            if (Build.VERSION.SDK_INT >= 33 && grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                continueFirstLaunchPermissionSetup();
+            } else {
+                continueFirstLaunchPermissionSetup();
+            }
             scheduleReminderIfAllowed();
         }
     }
