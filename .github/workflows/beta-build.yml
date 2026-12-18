@@ -130,6 +130,19 @@ jobs:
           name: Khatma-Beta-1.6.0-Verified-APK
           path: dist/
           retention-days: 14
+      - name: Publish permanent GitHub beta release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.6.0-beta1
+          name: خَتْمَة 1.6.0 — النسخة التجريبية الأولى
+          prerelease: true
+          generate_release_notes: true
+          files: |
+            dist/Khatma-Beta-1.6.0.apk
+            dist/USER-GUIDE.txt
+            dist/BUILD-INFO.txt
+            dist/SHA256SUMS.txt
       - name: Publish APK through EasySend (optional mirror)
         continue-on-error: true
         run: |
