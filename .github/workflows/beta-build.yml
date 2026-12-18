@@ -31,7 +31,7 @@ jobs:
           yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
           /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
           sudo apt-get update
-          sudo apt-get install -y poppler-utils ghostscript ffmpeg
+          sudo apt-get install -y poppler-utils ffmpeg
       - name: Safely increase reminder audio loudness
         run: |
           set -euo pipefail
@@ -69,7 +69,7 @@ jobs:
         run: |
           mkdir -p app/src/main/assets/www
           curl --fail --location --retry 3 --retry-all-errors --retry-delay 3 \
-            --connect-timeout 30 --max-time 300 \
+            --connect-timeout 30 --max-time 900 \
             --output app/src/main/assets/www/quran.pdf \
             "https://archive.org/download/Warsh_Azraq/w_320.pdf"
           test "$(head -c 4 app/src/main/assets/www/quran.pdf)" = "%PDF"
@@ -79,21 +79,12 @@ jobs:
           PAGES=$(pdfinfo app/src/main/assets/www/quran.pdf | awk '/^Pages:/ {print $2}')
           echo "Verified source PDF pages: $PAGES"
           test "$PAGES" = "610"
-          echo "Preserving sharper page detail for phone screens at 250 dpi (JPEG quality 94; monochrome 600 dpi)."
-          gs -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dNOPAUSE -dQUIET -dBATCH \
-            -dDownsampleColorImages=true -dColorImageDownsampleType=/Bicubic -dColorImageResolution=250 -dColorImageDownsampleThreshold=1.0 \
-            -dDownsampleGrayImages=true -dGrayImageDownsampleType=/Bicubic -dGrayImageResolution=250 -dGrayImageDownsampleThreshold=1.0 \
-            -dDownsampleMonoImages=true -dMonoImageDownsampleType=/Subsample -dMonoImageResolution=600 \
-            -dAutoFilterColorImages=false -dColorImageFilter=/DCTEncode -dAutoFilterGrayImages=false -dGrayImageFilter=/DCTEncode -dJPEGQ=94 \
-            -sOutputFile=app/src/main/assets/www/quran-mobile.pdf app/src/main/assets/www/quran.pdf
-          mv app/src/main/assets/www/quran-mobile.pdf app/src/main/assets/www/quran.pdf
-          OPT_PAGES=$(pdfinfo app/src/main/assets/www/quran.pdf | awk '/^Pages:/ {print $2}')
-          test "$OPT_PAGES" = "610"
-          pdfimages -f 1 -l 3 -list app/src/main/assets/www/quran.pdf | head -12
+          echo "Preserving the original 320 MB-class PDF without Ghostscript recompression or image downsampling."
+          echo "This avoids reducing the source page artwork to 250 dpi or re-encoding its colors."
+          pdfimages -f 1 -l 3 -list app/src/main/assets/www/quran.pdf | head -40
           SIZE=$(stat -c%s app/src/main/assets/www/quran.pdf)
-          echo "Optimized PDF bytes embedded in app: $SIZE"
-          test "$SIZE" -lt 250000000
-          pdfimages -f 1 -l 1 -list app/src/main/assets/www/quran.pdf | head -12
+          echo "Original PDF bytes embedded in app: $SIZE"
+          test "$SIZE" -lt 900000000
           ls -lh app/src/main/assets/www/quran.pdf
       - name: Prepare the one permanent Android signing key
         id: signing
@@ -152,8 +143,8 @@ jobs:
           echo "Persistent signing certificate SHA-256: $CERT_SHA256"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/apk-badging.txt
           grep -q "com.khatma.quran" /tmp/apk-badging.txt
-          grep -q "versionCode='26'" /tmp/apk-badging.txt
-          grep -q "versionName='1.6.0-beta9'" /tmp/apk-badging.txt
+          grep -q "versionCode='27'" /tmp/apk-badging.txt
+          grep -q "versionName='1.6.0-beta10'" /tmp/apk-badging.txt
           AUDIO_ENTRY=$(unzip -Z1 "$APK" | awk '/^res\/[^/]+\.mp3$/ {print; exit}')
           test -n "$AUDIO_ENTRY"
           echo "Found embedded reminder audio: $AUDIO_ENTRY"
@@ -171,12 +162,12 @@ jobs:
           echo "Final APK bytes: $APK_SIZE"
           test "$APK_SIZE" -gt 10000000
           mkdir -p dist
-          cp "$APK" dist/Khatma-Beta-1.6.0-beta9.apk
+          cp "$APK" dist/Khatma-Beta-1.6.0-beta10.apk
           cp USER-GUIDE.txt dist/USER-GUIDE.txt
           (cd dist && sha256sum Khatma-Beta-1.6.0-beta9.apk > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
           {
             echo "App: Khatma Quran"
-            echo "Version: 1.6.0-beta9"
+            echo "Version: 1.6.0-beta10"
             echo "Version code: 26"
             echo "Package: com.khatma.quran"
             echo "Embedded Warsh PDF pages: $EMBEDDED_PAGES"
@@ -195,9 +186,9 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/beta/1.6.0-polish'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.6.0-beta9-polish
+          tag_name: v1.6.0-beta10-polish
           target_commitish: ${{ steps.signing.outputs.commit }}
-          name: خَتْمَة 1.6.0 — النسخة التجريبية التاسعة
+          name: خَتْمَة 1.6.0 — النسخة التجريبية العاشرة
           prerelease: true
           generate_release_notes: true
           files: |
@@ -238,7 +229,7 @@ jobs:
           print('Temporary APK share link:', url)
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as out:
               out.write('## Direct APK download\\n\\n')
-              out.write('Version: 1.6.0-beta9\\n\\n')
+              out.write('Version: 1.6.0-beta10\\n\\n')
               out.write(f'File size: {expected} bytes\\n\\n')
               out.write('Temporary EasySend link (expires after 3 days):\\n\\n')
               out.write(url+'\\n')
@@ -251,6 +242,6 @@ jobs:
             echo "The APK, checksum, and build information are available in the workflow artifact."
             echo
             echo "Package: com.khatma.quran"
-            echo "Version: 1.6.0-beta9"
+            echo "Version: 1.6.0-beta10"
             echo "Commit: $GITHUB_SHA"
           } >> "$GITHUB_STEP_SUMMARY"
