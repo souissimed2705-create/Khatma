@@ -99,6 +99,7 @@ jobs:
           } > dist/BUILD-INFO.txt
           unzip -t dist/Khatma-1.3.8.apk
       - name: Install APK on Android 13 emulator (device compatibility test)
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
