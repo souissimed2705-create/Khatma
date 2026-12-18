@@ -29,7 +29,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private WebViewAssetLoader assetLoader;
     private static final int REQUEST_NOTIFICATIONS = 4109;
-    private static final String PERMISSION_PREFS = "khatma_permission_setup";
+    private static final String PERMISSION_PREFS = "khatma_permission_setup_v2";
 
     private boolean permissionDialogVisible = false;
 
