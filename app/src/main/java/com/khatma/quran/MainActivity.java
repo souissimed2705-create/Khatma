@@ -25,11 +25,28 @@ public class MainActivity extends Activity {
     private static final int REQUEST_NOTIFICATIONS = 4109;
 
     private void scheduleReminderIfAllowed() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
         if (Build.VERSION.SDK_INT >= 31) {
             AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
             if (!am.canScheduleExactAlarms()) return;
         }
         AlarmScheduler.scheduleFromPrefs(this);
+    }
+
+    private void ensureReminderSetup() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQUEST_NOTIFICATIONS);
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 31) {
+            AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+            if (!am.canScheduleExactAlarms()) {
+                try { startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName()))); }
+                catch (Exception ignored) { }
+                return;
+            }
+        }
+        scheduleReminderIfAllowed();
     }
 
     private class ReminderBridge {
@@ -40,20 +57,7 @@ public class MainActivity extends Activity {
                 .putInt("minute", Math.max(0, Math.min(59, minute)))
                 .putInt("days", Math.max(1, Math.min(365, days)))
                 .putString("startDate", startDate == null ? "" : startDate).apply();
-            runOnUiThread(() -> {
-                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQUEST_NOTIFICATIONS);
-                }
-                if (Build.VERSION.SDK_INT >= 31) {
-                    AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
-                    if (!am.canScheduleExactAlarms()) {
-                        try { startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName()))); }
-                        catch (Exception ignored) { }
-                        return;
-                    }
-                }
-                scheduleReminderIfAllowed();
-            });
+            runOnUiThread(() -> ensureReminderSetup());
         }
 
         @JavascriptInterface
@@ -139,7 +143,10 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQUEST_NOTIFICATIONS) scheduleReminderIfAllowed();
+        if (requestCode == REQUEST_NOTIFICATIONS) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) ensureReminderSetup();
+            else AlarmScheduler.cancel(this);
+        }
     }
 
     @Override
