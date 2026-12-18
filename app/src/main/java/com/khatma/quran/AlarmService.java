@@ -18,7 +18,7 @@ import java.util.Date;
 import java.util.Locale;
 
 public class AlarmService extends Service {
-    private static final String CHANNEL = "khatma_daily_wird_v2";
+    private static final String CHANNEL = "khatma_daily_wird_v3";
     private static final int NOTIFICATION_ID = 4108;
     private MediaPlayer melody;
 
@@ -98,6 +98,7 @@ public class AlarmService extends Service {
             .setStyle(new NotificationCompat.BigTextStyle().bigText(pages + "\n" + todayDates()))
             .setContentIntent(fullPending)
             .setFullScreenIntent(fullPending, true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setOngoing(true)
@@ -118,7 +119,7 @@ public class AlarmService extends Service {
         }
     }
 
-    // Play the user's selected Quran reminder recording in a continuous loop.
+    // Play the embedded Quran reminder at the maximum clean digital output level.
     private void startQuranAlarmAudio() {
         if (melody != null) return;
         try {
@@ -127,13 +128,20 @@ public class AlarmService extends Service {
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                 .build();
             Uri audioUri = Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.ya_hamel_al_quran);
-            melody = MediaPlayer.create(this, audioUri);
-            if (melody != null) {
-                melody.setAudioAttributes(attributes);
-                melody.setLooping(true);
-                melody.setVolume(1.0f, 1.0f);
-                melody.start();
-            }
+            melody = new MediaPlayer();
+            melody.setAudioAttributes(attributes);
+            melody.setDataSource(this, audioUri);
+            melody.setLooping(true);
+            melody.setVolume(1.0f, 1.0f);
+            melody.setOnPreparedListener(player -> {
+                try { player.start(); } catch (Exception ignored) { }
+            });
+            melody.setOnErrorListener((player, what, extra) -> {
+                try { player.release(); } catch (Exception ignored) { }
+                melody = null;
+                return true;
+            });
+            melody.prepareAsync();
         } catch (Exception ignored) {
             if (melody != null) {
                 try { melody.release(); } catch (Exception ignoredAgain) { }
