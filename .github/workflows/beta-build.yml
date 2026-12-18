@@ -4,8 +4,6 @@ on:
   workflow_dispatch:
   push:
     branches: [ main, beta/1.5.0, beta/1.6.0-polish ]
-  pull_request:
-    branches: [ main ]
 
 concurrency:
   group: khatma-android-beta-1-6-0
@@ -97,22 +95,65 @@ jobs:
           test "$SIZE" -lt 250000000
           pdfimages -f 1 -l 1 -list app/src/main/assets/www/quran.pdf | head -12
           ls -lh app/src/main/assets/www/quran.pdf
-      - name: Build APK
-        run: gradle --no-daemon clean assembleDebug
-      - name: Verify APK, embedded Quran, alignment, and signature
+      - name: Prepare the one permanent Android signing key
+        id: signing
+        env:
+          KHATMA_SIGNING_PASSWORD: ${{ secrets.KHATMA_SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KHATMA_SIGNING_PASSWORD:-}" ]; then
+            echo "::error::Missing GitHub Actions secret KHATMA_SIGNING_PASSWORD."
+            echo "Add it in Settings > Secrets and variables > Actions, then run this workflow again."
+            exit 1
+          fi
+          if [ "$GITHUB_REF_NAME" != "beta/1.6.0-polish" ]; then
+            echo "::error::Release builds must run from beta/1.6.0-polish."
+            exit 1
+          fi
+          mkdir -p signing
+          if [ -f signing/khatma-release.jks.gpg ]; then
+            printf '%s' "$KHATMA_SIGNING_PASSWORD" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --output signing/khatma-release.jks --decrypt signing/khatma-release.jks.gpg
+            echo "Restored the existing persistent release keystore."
+          else
+            echo "Creating the permanent release keystore for the first and only time."
+            keytool -genkeypair -v -storetype JKS \
+              -keystore signing/khatma-release.jks \
+              -storepass:env KHATMA_SIGNING_PASSWORD \
+              -keypass:env KHATMA_SIGNING_PASSWORD \
+              -alias khatma-release -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Khatma Android Release, O=Khatma, C=TN"
+            printf '%s' "$KHATMA_SIGNING_PASSWORD" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 --output signing/khatma-release.jks.gpg signing/khatma-release.jks
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add signing/khatma-release.jks.gpg
+            git commit -m "Store encrypted permanent Android signing key [skip ci]"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
+          test -s signing/khatma-release.jks
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed release APK
+        env:
+          KHATMA_SIGNING_PASSWORD: ${{ secrets.KHATMA_SIGNING_PASSWORD }}
+        run: gradle --no-daemon clean assembleRelease
+      - name: Verify APK, embedded Quran, alignment, and persistent signature
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
           set -euo pipefail
-          APK=app/build/outputs/apk/debug/app-debug.apk
+          APK=app/build/outputs/apk/release/app-release.apk
           test -s "$APK"
           unzip -t "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          SIGNATURE_INFO=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" 2>&1)
+          printf '%s\n' "$SIGNATURE_INFO"
+          CERT_SHA256=$(printf '%s\n' "$SIGNATURE_INFO" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}')
+          test -n "$CERT_SHA256"
+          echo "Persistent signing certificate SHA-256: $CERT_SHA256"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/apk-badging.txt
           grep -q "com.khatma.quran" /tmp/apk-badging.txt
-          grep -q "versionCode='24'" /tmp/apk-badging.txt
-          grep -q "versionName='1.6.0-beta7'" /tmp/apk-badging.txt
+          grep -q "versionCode='25'" /tmp/apk-badging.txt
+          grep -q "versionName='1.6.0-beta8'" /tmp/apk-badging.txt
           unzip -l "$APK" | grep -q "res/raw/ya_hamel_al_quran.mp3"
           unzip -p "$APK" res/raw/ya_hamel_al_quran.mp3 > /tmp/ya-hamel-from-apk.mp3
           test -s /tmp/ya-hamel-from-apk.mp3
@@ -128,9 +169,9 @@ jobs:
           echo "Final APK bytes: $APK_SIZE"
           test "$APK_SIZE" -gt 10000000
           mkdir -p dist
-          cp "$APK" dist/Khatma-Beta-1.6.0-beta7.apk
+          cp "$APK" dist/Khatma-Beta-1.6.0-beta8.apk
           cp USER-GUIDE.txt dist/USER-GUIDE.txt
-          (cd dist && sha256sum Khatma-Beta-1.6.0-beta7.apk > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+          (cd dist && sha256sum Khatma-Beta-1.6.0-beta8.apk > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
           {
             echo "App: Khatma Quran"
             echo "Version: 1.6.0-beta7"
@@ -138,7 +179,8 @@ jobs:
             echo "Package: com.khatma.quran"
             echo "Embedded Warsh PDF pages: $EMBEDDED_PAGES"
             echo "APK bytes: $APK_SIZE"
-            echo "Commit: $GITHUB_SHA"
+            echo "Signing certificate SHA-256: $CERT_SHA256"
+            echo "Commit: $(git rev-parse HEAD)"
           } > dist/BUILD-INFO.txt
           unzip -t dist/Khatma-Beta-1.6.0-beta7.apk
       - name: Upload verified APK and checksums
