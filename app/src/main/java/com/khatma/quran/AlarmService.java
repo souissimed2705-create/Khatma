@@ -6,9 +6,9 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
-import android.media.AudioManager;
-import android.media.Ringtone;
-import android.media.RingtoneManager;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioTrack;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -22,7 +22,7 @@ import java.util.Locale;
 public class AlarmService extends Service {
     private static final String CHANNEL = "khatma_daily_wird";
     private static final int NOTIFICATION_ID = 4108;
-    private Ringtone ringtone;
+    private AudioTrack alarmTrack;
     private final Handler handler = new Handler();
     private final Runnable repeatSound = new Runnable() {
         @Override public void run() {
@@ -85,6 +85,10 @@ public class AlarmService extends Service {
 
     private Notification buildNotification(String pages) {
         Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        Intent fullScreen = new Intent(this, AlarmActivity.class);
+        fullScreen.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent fullScreenPending = PendingIntent.getActivity(this, 4112, fullScreen,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent openPending = PendingIntent.getActivity(this, 4110, open,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Intent stop = new Intent(this, StopAlarmReceiver.class);
@@ -95,7 +99,8 @@ public class AlarmService extends Service {
             .setContentTitle("حان وقت وردك من القرآن الكريم")
             .setContentText(pages + " • " + todayDates())
             .setStyle(new NotificationCompat.BigTextStyle().bigText(pages + "\\n" + todayDates() + " — اضغط إيقاف التنبيه لإسكات الصوت."))
-            .setContentIntent(openPending)
+            .setContentIntent(fullScreenPending)
+            .setFullScreenIntent(fullScreenPending, true)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setOngoing(true)
@@ -118,23 +123,44 @@ public class AlarmService extends Service {
 
     private void startAlarmTone() {
         try {
-            Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-            if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
-            ringtone = RingtoneManager.getRingtone(getApplicationContext(), uri);
-            if (ringtone != null) {
-                ringtone.setStreamType(AudioManager.STREAM_ALARM);
-                if (Build.VERSION.SDK_INT >= 28) ringtone.setLooping(true);
-                ringtone.play();
-                if (Build.VERSION.SDK_INT < 28) handler.postDelayed(repeatSound, 10000);
+            final int rate = 22050;
+            final int seconds = 3;
+            short[] pcm = new short[rate * seconds];
+            double[] notes = {659.25, 783.99, 987.77, 783.99, 659.25, 523.25};
+            int noteLength = rate / 2;
+            for (int i = 0; i < pcm.length; i++) {
+                int note = Math.min(notes.length - 1, i / noteLength);
+                int local = i % noteLength;
+                double t = local / (double) rate;
+                double attack = Math.min(1.0, local / (rate * 0.035));
+                double decay = Math.exp(-3.2 * t);
+                double fundamental = Math.sin(2 * Math.PI * notes[note] * t);
+                double harmonic = 0.28 * Math.sin(2 * Math.PI * notes[note] * 2.01 * t);
+                double soft = 0.12 * Math.sin(2 * Math.PI * notes[note] * 3.0 * t);
+                double sample = (fundamental + harmonic + soft) * attack * decay * 0.28;
+                pcm[i] = (short)(Math.max(-1, Math.min(1, sample)) * Short.MAX_VALUE);
             }
+            int min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
+            alarmTrack = new AudioTrack.Builder()
+                .setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                .setAudioFormat(new AudioFormat.Builder().setSampleRate(rate)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                .setBufferSizeInBytes(Math.max(min, pcm.length * 2))
+                .setTransferMode(AudioTrack.MODE_STATIC).build();
+            alarmTrack.write(pcm, 0, pcm.length);
+            alarmTrack.setLoopPoints(0, pcm.length, -1);
+            alarmTrack.play();
         } catch (Exception ignored) { }
     }
 
     @Override public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
-        if (ringtone != null) {
-            try { ringtone.stop(); } catch (Exception ignored) { }
-            ringtone = null;
+        if (alarmTrack != null) {
+            try { alarmTrack.stop(); alarmTrack.release(); } catch (Exception ignored) { }
+            alarmTrack = null;
         }
         stopForeground(true);
         super.onDestroy();
