@@ -127,7 +127,7 @@ jobs:
       - name: Upload verified APK and checksums
         uses: actions/upload-artifact@v4
         with:
-          name: Khatma-Beta-1.5.0-Verified-APK
+          name: Khatma-Beta-1.6.0-Verified-APK
           path: dist/
           retention-days: 14
       - name: Publish APK through EasySend (optional mirror)
