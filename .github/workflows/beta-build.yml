@@ -1,0 +1,167 @@
+name: Build Khatma Beta APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ beta/1.5.0 ]
+
+concurrency:
+  group: khatma-android-beta-1-5-0
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android platform and PDF inspection tools
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: |
+          yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
+          /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install PDF.js
+        run: |
+          npm install --no-audit --no-fund
+          mkdir -p app/src/main/assets/www
+          cp node_modules/pdfjs-dist/build/pdf.mjs app/src/main/assets/www/pdf.mjs
+          cp node_modules/pdfjs-dist/build/pdf.worker.mjs app/src/main/assets/www/pdf.worker.mjs
+      - name: Validate reader JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          source = Path("app/src/main/assets/www/index.html").read_text(encoding="utf-8")
+          match = re.search(r'<script type="module">(.*?)</script>', source, re.S)
+          if not match:
+              raise SystemExit("Reader module script not found")
+          Path("/tmp/khatma-reader.mjs").write_text(match.group(1), encoding="utf-8")
+          PY
+          node --check /tmp/khatma-reader.mjs
+      - name: Download higher-resolution Warsh Tajweed Quran
+        run: |
+          mkdir -p app/src/main/assets/www
+          curl --fail --location --retry 3 --retry-all-errors --retry-delay 3 \
+            --connect-timeout 30 --max-time 300 \
+            --output app/src/main/assets/www/quran.pdf \
+            "https://archive.org/download/Warsh_Azraq/w_320.pdf"
+          test "$(head -c 4 app/src/main/assets/www/quran.pdf)" = "%PDF"
+          SIZE=$(stat -c%s app/src/main/assets/www/quran.pdf)
+          echo "Downloaded Quran PDF bytes: $SIZE"
+          test "$SIZE" -gt 1000000
+          PAGES=$(pdfinfo app/src/main/assets/www/quran.pdf | awk '/^Pages:/ {print $2}')
+          echo "Verified source PDF pages: $PAGES"
+          test "$PAGES" = "610"
+          echo "Keeping the downloaded original PDF unchanged to preserve page-image quality."
+          SIZE=$(stat -c%s app/src/main/assets/www/quran.pdf)
+          echo "PDF bytes embedded in app: $SIZE"
+          pdfimages -f 1 -l 1 -list app/src/main/assets/www/quran.pdf | head -12
+          ls -lh app/src/main/assets/www/quran.pdf
+      - name: Build APK
+        run: gradle --no-daemon clean assembleDebug
+      - name: Verify APK, embedded Quran, alignment, and signature
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          unzip -t "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/apk-badging.txt
+          grep -q "com.khatma.quran" /tmp/apk-badging.txt
+          grep -q "versionCode='17'" /tmp/apk-badging.txt
+          grep -q "versionName='1.5.0-beta1'" /tmp/apk-badging.txt
+          unzip -p "$APK" assets/www/quran.pdf > /tmp/quran-from-apk.pdf
+          test "$(head -c 4 /tmp/quran-from-apk.pdf)" = "%PDF"
+          EMBEDDED_PAGES=$(pdfinfo /tmp/quran-from-apk.pdf | awk '/^Pages:/ {print $2}')
+          echo "Verified PDF pages inside final APK: $EMBEDDED_PAGES"
+          test "$EMBEDDED_PAGES" = "610"
+          APK_SIZE=$(stat -c%s "$APK")
+          echo "Final APK bytes: $APK_SIZE"
+          test "$APK_SIZE" -gt 10000000
+          mkdir -p dist
+          cp "$APK" dist/Khatma-Beta-1.5.0.apk
+          (cd dist && sha256sum Khatma-Beta-1.5.0.apk > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+          {
+            echo "App: Khatma Quran"
+            echo "Version: 1.5.0-beta1"
+            echo "Version code: 15"
+            echo "Package: com.khatma.quran"
+            echo "Embedded Warsh PDF pages: $EMBEDDED_PAGES"
+            echo "APK bytes: $APK_SIZE"
+            echo "Commit: $GITHUB_SHA"
+          } > dist/BUILD-INFO.txt
+          unzip -t dist/Khatma-Beta-1.5.0.apk
+      - name: Upload verified APK and checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: Khatma-Beta-1.5.0-Verified-APK
+          path: dist/
+          retention-days: 14
+      - name: Publish APK through EasySend (optional mirror)
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          APK=dist/Khatma-Beta-1.5.0.apk
+          APK_SIZE=$(stat -c%s "$APK")
+          test "$APK_SIZE" -lt 1000000000
+          HTTP_CODE=$(curl --silent --show-error --connect-timeout 30 --max-time 1800 \
+            -o /tmp/easysend-upload.json -w "%{http_code}" \
+            -F "files[]=@$APK;filename=Khatma-Beta-1.5.0.apk;type=application/vnd.android.package-archive" \
+            "https://easysend.co/api/v1/upload")
+          echo "EasySend upload HTTP status: $HTTP_CODE"
+          test "$HTTP_CODE" = "201"
+          python3 - <<'PY'
+          import json, os
+          expected=os.path.getsize('dist/Khatma-Beta-1.5.0.apk')
+          with open('/tmp/easysend-upload.json') as f:
+              data=json.load(f)
+          if data.get('success') is not True:
+              raise SystemExit('EasySend reported upload failure')
+          code=data.get('short_code')
+          share_path=data.get('share_url')
+          files=data.get('files') or []
+          match=next((x for x in files if x.get('name')=='Khatma-Beta-1.5.0.apk'), None)
+          if not code or not share_path or not match:
+              raise SystemExit('EasySend response did not include the expected APK share link')
+          if int(match.get('size', -1)) != expected:
+              raise SystemExit('Uploaded APK size does not match the built APK')
+          url='https://easysend.co'+share_path
+          print('EasySend confirmed uploaded APK size:', expected)
+          print('Temporary APK share link:', url)
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as out:
+              out.write('## Direct APK download\\n\\n')
+              out.write('Version: 1.5.0-beta1\\n\\n')
+              out.write(f'File size: {expected} bytes\\n\\n')
+              out.write('Temporary EasySend link (expires after 3 days):\\n\\n')
+              out.write(url+'\\n')
+          PY
+      - name: Publish build summary
+        run: |
+          {
+            echo "## خَتْمَة — Beta 1"
+            echo
+            echo "The APK, checksum, and build information are available in the workflow artifact."
+            echo
+            echo "Package: com.khatma.quran"
+            echo "Version: 1.5.0-beta1"
+            echo "Commit: $GITHUB_SHA"
+          } >> "$GITHUB_STEP_SUMMARY"
