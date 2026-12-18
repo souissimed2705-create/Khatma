@@ -33,7 +33,7 @@ jobs:
           yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
           /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
           sudo apt-get update
-          sudo apt-get install -y poppler-utils
+          sudo apt-get install -y poppler-utils ghostscript
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -70,9 +70,20 @@ jobs:
           PAGES=$(pdfinfo app/src/main/assets/www/quran.pdf | awk '/^Pages:/ {print $2}')
           echo "Verified source PDF pages: $PAGES"
           test "$PAGES" = "610"
-          echo "Keeping the downloaded original PDF unchanged to preserve page-image quality."
+          echo "Optimizing page images for phone screens at 220 dpi (JPEG quality 90)."
+          gs -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dNOPAUSE -dQUIET -dBATCH \
+            -dDownsampleColorImages=true -dColorImageDownsampleType=/Bicubic -dColorImageResolution=220 -dColorImageDownsampleThreshold=1.0 \
+            -dDownsampleGrayImages=true -dGrayImageDownsampleType=/Bicubic -dGrayImageResolution=220 -dGrayImageDownsampleThreshold=1.0 \
+            -dDownsampleMonoImages=true -dMonoImageDownsampleType=/Subsample -dMonoImageResolution=300 \
+            -dAutoFilterColorImages=false -dColorImageFilter=/DCTEncode -dAutoFilterGrayImages=false -dGrayImageFilter=/DCTEncode -dJPEGQ=90 \
+            -sOutputFile=app/src/main/assets/www/quran-mobile.pdf app/src/main/assets/www/quran.pdf
+          mv app/src/main/assets/www/quran-mobile.pdf app/src/main/assets/www/quran.pdf
+          OPT_PAGES=$(pdfinfo app/src/main/assets/www/quran.pdf | awk '/^Pages:/ {print $2}')
+          test "$OPT_PAGES" = "610"
+          pdfimages -f 1 -l 3 -list app/src/main/assets/www/quran.pdf | head -12
           SIZE=$(stat -c%s app/src/main/assets/www/quran.pdf)
-          echo "PDF bytes embedded in app: $SIZE"
+          echo "Optimized PDF bytes embedded in app: $SIZE"
+          test "$SIZE" -lt 250000000
           pdfimages -f 1 -l 1 -list app/src/main/assets/www/quran.pdf | head -12
           ls -lh app/src/main/assets/www/quran.pdf
       - name: Build APK
