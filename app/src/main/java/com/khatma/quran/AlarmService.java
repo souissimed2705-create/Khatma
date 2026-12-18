@@ -118,22 +118,29 @@ public class AlarmService extends Service {
         }
     }
 
-    // Original soft, bell-like melody composed for Khatma; loops until the user stops it.
+    // Original gentle ambient melody composed for Khatma: warm sustained tones, not a bell or copied Ramadan recording.
     private void startOriginalMelody() {
         if (melody != null) return;
         try {
             final int rate = 22050;
-            final double[] notes = {523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 783.99, 698.46};
-            final int noteLength = rate / 2;
-            short[] pcm = new short[noteLength * notes.length];
-            for (int i = 0; i < pcm.length; i++) {
+            final double[] notes = {261.63, 329.63, 392.00, 349.23, 329.63, 293.66, 349.23, 261.63};
+            final int noteLength = rate * 2;
+            final int total = noteLength * notes.length;
+            short[] pcm = new short[total];
+            for (int i = 0; i < total; i++) {
                 int n = i / noteLength;
                 int local = i % noteLength;
                 double t = local / (double) rate;
-                double envelope = Math.min(1.0, local / (rate * 0.04)) * Math.min(1.0, (noteLength - local) / (rate * 0.08));
-                double fundamental = Math.sin(2 * Math.PI * notes[n] * t);
-                double harmonic = 0.22 * Math.sin(2 * Math.PI * notes[n] * 2 * t);
-                double sample = (fundamental + harmonic) * envelope * 0.23;
+                double whole = i / (double) total;
+                double fadeIn = Math.min(1.0, i / (rate * 1.1));
+                double fadeOut = Math.min(1.0, (total - i) / (rate * 1.4));
+                double phrase = Math.min(1.0, local / (rate * 0.32))
+                    * Math.min(1.0, (noteLength - local) / (rate * 0.42));
+                double base = Math.sin(2 * Math.PI * notes[n] * t);
+                double warm = 0.18 * Math.sin(2 * Math.PI * notes[n] * 0.5 * t);
+                double airy = 0.07 * Math.sin(2 * Math.PI * notes[n] * 1.5 * t);
+                double lowBed = 0.10 * Math.sin(2 * Math.PI * 130.81 * whole * 16.0);
+                double sample = (base * 0.42 + warm + airy + lowBed) * phrase * fadeIn * fadeOut * 0.34;
                 pcm[i] = (short)(Math.max(-1, Math.min(1, sample)) * Short.MAX_VALUE);
             }
             int min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
@@ -147,7 +154,7 @@ public class AlarmService extends Service {
                 .setTransferMode(AudioTrack.MODE_STATIC).build();
             melody.write(pcm, 0, pcm.length);
             melody.setLoopPoints(0, pcm.length, -1);
-            melody.setVolume(0.75f);
+            melody.setVolume(0.62f);
             melody.play();
         } catch (Exception ignored) {
             if (melody != null) {
