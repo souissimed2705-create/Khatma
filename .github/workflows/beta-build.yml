@@ -79,12 +79,12 @@ jobs:
           PAGES=$(pdfinfo app/src/main/assets/www/quran.pdf | awk '/^Pages:/ {print $2}')
           echo "Verified source PDF pages: $PAGES"
           test "$PAGES" = "610"
-          echo "Optimizing page images for phone screens at 220 dpi (JPEG quality 90)."
+          echo "Preserving sharper page detail for phone screens at 300 dpi (JPEG quality 97; monochrome 600 dpi)."
           gs -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dNOPAUSE -dQUIET -dBATCH \
-            -dDownsampleColorImages=true -dColorImageDownsampleType=/Bicubic -dColorImageResolution=220 -dColorImageDownsampleThreshold=1.0 \
-            -dDownsampleGrayImages=true -dGrayImageDownsampleType=/Bicubic -dGrayImageResolution=220 -dGrayImageDownsampleThreshold=1.0 \
-            -dDownsampleMonoImages=true -dMonoImageDownsampleType=/Subsample -dMonoImageResolution=300 \
-            -dAutoFilterColorImages=false -dColorImageFilter=/DCTEncode -dAutoFilterGrayImages=false -dGrayImageFilter=/DCTEncode -dJPEGQ=90 \
+            -dDownsampleColorImages=true -dColorImageDownsampleType=/Bicubic -dColorImageResolution=300 -dColorImageDownsampleThreshold=1.0 \
+            -dDownsampleGrayImages=true -dGrayImageDownsampleType=/Bicubic -dGrayImageResolution=300 -dGrayImageDownsampleThreshold=1.0 \
+            -dDownsampleMonoImages=true -dMonoImageDownsampleType=/Subsample -dMonoImageResolution=600 \
+            -dAutoFilterColorImages=false -dColorImageFilter=/DCTEncode -dAutoFilterGrayImages=false -dGrayImageFilter=/DCTEncode -dJPEGQ=97 \
             -sOutputFile=app/src/main/assets/www/quran-mobile.pdf app/src/main/assets/www/quran.pdf
           mv app/src/main/assets/www/quran-mobile.pdf app/src/main/assets/www/quran.pdf
           OPT_PAGES=$(pdfinfo app/src/main/assets/www/quran.pdf | awk '/^Pages:/ {print $2}')
