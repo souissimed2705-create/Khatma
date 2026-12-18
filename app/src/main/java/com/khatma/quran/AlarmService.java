@@ -69,6 +69,20 @@ public class AlarmService extends Service {
         }
     }
 
+    private String todayDates() {
+        Calendar now = Calendar.getInstance();
+        String[] months = {"جانفي","فيفري","مارس","أفريل","ماي","جوان","جويلية","أوت","سبتمبر","أكتوبر","نوفمبر","ديسمبر"};
+        String gregorian = now.get(Calendar.DAY_OF_MONTH) + " " + months[now.get(Calendar.MONTH)] + " " + now.get(Calendar.YEAR) + "م";
+        String hijri = "";
+        if (Build.VERSION.SDK_INT >= 24) {
+            try {
+                android.icu.text.SimpleDateFormat fmt = new android.icu.text.SimpleDateFormat("d MMMM y", new android.icu.util.ULocale("ar_TN@calendar=islamic-umalqura"));
+                hijri = fmt.format(now.getTime()) + " هـ";
+            } catch (Exception ignored) { }
+        }
+        return "الميلادي: " + gregorian + (hijri.isEmpty() ? "" : " — الهجري: " + hijri);
+    }
+
     private Notification buildNotification(String pages) {
         Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
         PendingIntent openPending = PendingIntent.getActivity(this, 4110, open,
@@ -79,8 +93,8 @@ public class AlarmService extends Service {
         return new NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("حان وقت وردك من القرآن الكريم")
-            .setContentText(pages)
-            .setStyle(new NotificationCompat.BigTextStyle().bigText(pages + " — اضغط إيقاف التنبيه لإسكات الصوت."))
+            .setContentText(pages + " • " + todayDates())
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(pages + "\\n" + todayDates() + " — اضغط إيقاف التنبيه لإسكات الصوت."))
             .setContentIntent(openPending)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
