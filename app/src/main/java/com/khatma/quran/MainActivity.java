@@ -13,6 +13,7 @@ import android.webkit.JavascriptInterface;
 import android.app.AlarmManager;
 import android.app.TimePickerDialog;
 import android.app.NotificationManager;
+import android.app.AlertDialog;
 import android.widget.TimePicker;
 import java.util.Locale;
 import android.content.SharedPreferences;
@@ -20,6 +21,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.PowerManager;
 import android.provider.Settings;
 import androidx.webkit.WebViewAssetLoader;
 
@@ -27,6 +29,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private WebViewAssetLoader assetLoader;
     private static final int REQUEST_NOTIFICATIONS = 4109;
+    private static final String PERMISSION_PREFS = "khatma_permission_setup";
 
     private void scheduleReminderIfAllowed() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
@@ -35,6 +38,72 @@ public class MainActivity extends Activity {
             if (!am.canScheduleExactAlarms()) return;
         }
         AlarmScheduler.scheduleFromPrefs(this);
+    }
+
+    // Ask for reminder-related access once, when the app is first opened.
+    private void continueFirstLaunchPermissionSetup() {
+        SharedPreferences p = getSharedPreferences(PERMISSION_PREFS, MODE_PRIVATE);
+        if (p.getBoolean("complete", false)) return;
+
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                && !p.getBoolean("notification_prompted", false)) {
+            p.edit().putBoolean("notification_prompted", true).apply();
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQUEST_NOTIFICATIONS);
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT >= 31) {
+            AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+            if (!am.canScheduleExactAlarms() && !p.getBoolean("exact_prompted", false)) {
+                p.edit().putBoolean("exact_prompted", true).apply();
+                try {
+                    startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                        Uri.parse("package:" + getPackageName())));
+                    return;
+                } catch (Exception ignored) { }
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= 34) {
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm != null && !nm.canUseFullScreenIntent() && !p.getBoolean("fullscreen_prompted", false)) {
+                p.edit().putBoolean("fullscreen_prompted", true).apply();
+                try {
+                    startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                        Uri.parse("package:" + getPackageName())));
+                    return;
+                } catch (Exception ignored) { }
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= 23) {
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName())
+                    && !p.getBoolean("battery_prompted", false)) {
+                p.edit().putBoolean("battery_prompted", true).apply();
+                new AlertDialog.Builder(this)
+                    .setTitle("السماح بالتنبيه في موعده")
+                    .setMessage("للمحافظة على وصول تذكير القرآن في وقته، يُستحسن السماح لتطبيق خَتْمَة بالعمل دون تقييد البطارية. هل تريد فتح إعداد السماح؟")
+                    .setPositiveButton("فتح الإعدادات", (dialog, which) -> {
+                        try {
+                            Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                Uri.parse("package:" + getPackageName()));
+                            startActivity(intent);
+                        } catch (Exception ignored) {
+                            try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
+                            catch (Exception ignoredAgain) { }
+                        }
+                    })
+                    .setNegativeButton("ليس الآن", (dialog, which) -> {
+                        p.edit().putBoolean("complete", true).apply();
+                    })
+                    .setOnCancelListener(dialog -> p.edit().putBoolean("complete", true).apply())
+                    .show();
+                return;
+            }
+        }
+        p.edit().putBoolean("complete", true).apply();
     }
 
     private void ensureReminderSetup() {
@@ -172,6 +241,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         hideBars();
+        continueFirstLaunchPermissionSetup();
         scheduleReminderIfAllowed();
     }
 
@@ -179,8 +249,8 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQUEST_NOTIFICATIONS) {
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) ensureReminderSetup();
-            else AlarmScheduler.cancel(this);
+            continueFirstLaunchPermissionSetup();
+            scheduleReminderIfAllowed();
         }
     }
 
