@@ -113,17 +113,17 @@ jobs:
           mkdir -p dist
           cp "$APK" dist/Khatma-Beta-1.6.0.apk
           cp USER-GUIDE.txt dist/USER-GUIDE.txt
-          (cd dist && sha256sum Khatma-Beta-1.5.0.apk > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+          (cd dist && sha256sum Khatma-Beta-1.6.0.apk > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
           {
             echo "App: Khatma Quran"
             echo "Version: 1.6.0-beta1"
-            echo "Version code: 17"
+            echo "Version code: 18"
             echo "Package: com.khatma.quran"
             echo "Embedded Warsh PDF pages: $EMBEDDED_PAGES"
             echo "APK bytes: $APK_SIZE"
             echo "Commit: $GITHUB_SHA"
           } > dist/BUILD-INFO.txt
-          unzip -t dist/Khatma-Beta-1.5.0.apk
+          unzip -t dist/Khatma-Beta-1.6.0.apk
       - name: Upload verified APK and checksums
         uses: actions/upload-artifact@v4
         with:
@@ -134,18 +134,18 @@ jobs:
         continue-on-error: true
         run: |
           set -euo pipefail
-          APK=dist/Khatma-Beta-1.5.0.apk
+          APK=dist/Khatma-Beta-1.6.0.apk
           APK_SIZE=$(stat -c%s "$APK")
           test "$APK_SIZE" -lt 1000000000
           HTTP_CODE=$(curl --silent --show-error --connect-timeout 30 --max-time 1800 \
             -o /tmp/easysend-upload.json -w "%{http_code}" \
-            -F "files[]=@$APK;filename=Khatma-Beta-1.5.0.apk;type=application/vnd.android.package-archive" \
+            -F "files[]=@$APK;filename=Khatma-Beta-1.6.0.apk;type=application/vnd.android.package-archive" \
             "https://easysend.co/api/v1/upload")
           echo "EasySend upload HTTP status: $HTTP_CODE"
           test "$HTTP_CODE" = "201"
           python3 - <<'PY'
           import json, os
-          expected=os.path.getsize('dist/Khatma-Beta-1.5.0.apk')
+          expected=os.path.getsize('dist/Khatma-Beta-1.6.0.apk')
           with open('/tmp/easysend-upload.json') as f:
               data=json.load(f)
           if data.get('success') is not True:
@@ -153,7 +153,7 @@ jobs:
           code=data.get('short_code')
           share_path=data.get('share_url')
           files=data.get('files') or []
-          match=next((x for x in files if x.get('name')=='Khatma-Beta-1.5.0.apk'), None)
+          match=next((x for x in files if x.get('name')=='Khatma-Beta-1.6.0.apk'), None)
           if not code or not share_path or not match:
               raise SystemExit('EasySend response did not include the expected APK share link')
           if int(match.get('size', -1)) != expected:
