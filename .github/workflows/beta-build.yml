@@ -79,12 +79,12 @@ jobs:
           PAGES=$(pdfinfo app/src/main/assets/www/quran.pdf | awk '/^Pages:/ {print $2}')
           echo "Verified source PDF pages: $PAGES"
           test "$PAGES" = "610"
-          echo "Preserving sharper page detail for phone screens at 300 dpi (JPEG quality 97; monochrome 600 dpi)."
+          echo "Preserving sharper page detail for phone screens at 250 dpi (JPEG quality 94; monochrome 600 dpi)."
           gs -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dNOPAUSE -dQUIET -dBATCH \
-            -dDownsampleColorImages=true -dColorImageDownsampleType=/Bicubic -dColorImageResolution=300 -dColorImageDownsampleThreshold=1.0 \
-            -dDownsampleGrayImages=true -dGrayImageDownsampleType=/Bicubic -dGrayImageResolution=300 -dGrayImageDownsampleThreshold=1.0 \
+            -dDownsampleColorImages=true -dColorImageDownsampleType=/Bicubic -dColorImageResolution=250 -dColorImageDownsampleThreshold=1.0 \
+            -dDownsampleGrayImages=true -dGrayImageDownsampleType=/Bicubic -dGrayImageResolution=250 -dGrayImageDownsampleThreshold=1.0 \
             -dDownsampleMonoImages=true -dMonoImageDownsampleType=/Subsample -dMonoImageResolution=600 \
-            -dAutoFilterColorImages=false -dColorImageFilter=/DCTEncode -dAutoFilterGrayImages=false -dGrayImageFilter=/DCTEncode -dJPEGQ=97 \
+            -dAutoFilterColorImages=false -dColorImageFilter=/DCTEncode -dAutoFilterGrayImages=false -dGrayImageFilter=/DCTEncode -dJPEGQ=94 \
             -sOutputFile=app/src/main/assets/www/quran-mobile.pdf app/src/main/assets/www/quran.pdf
           mv app/src/main/assets/www/quran-mobile.pdf app/src/main/assets/www/quran.pdf
           OPT_PAGES=$(pdfinfo app/src/main/assets/www/quran.pdf | awk '/^Pages:/ {print $2}')
@@ -177,7 +177,7 @@ jobs:
           {
             echo "App: Khatma Quran"
             echo "Version: 1.6.0-beta9"
-            echo "Version code: 25"
+            echo "Version code: 26"
             echo "Package: com.khatma.quran"
             echo "Embedded Warsh PDF pages: $EMBEDDED_PAGES"
             echo "APK bytes: $APK_SIZE"
@@ -197,7 +197,7 @@ jobs:
         with:
           tag_name: v1.6.0-beta9-polish
           target_commitish: ${{ steps.signing.outputs.commit }}
-          name: خَتْمَة 1.6.0 — النسخة التجريبية الثامنة
+          name: خَتْمَة 1.6.0 — النسخة التجريبية التاسعة
           prerelease: true
           generate_release_notes: true
           files: |
