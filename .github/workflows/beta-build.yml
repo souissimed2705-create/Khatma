@@ -3,7 +3,7 @@ name: Build Khatma Beta APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main, beta/1.5.0, beta/1.6.0-polish ]
+    branches: [ beta/1.6.0-polish ]
 
 concurrency:
   group: khatma-android-beta-1-6-0
