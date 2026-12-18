@@ -33,7 +33,18 @@ jobs:
           yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
           /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
           sudo apt-get update
-          sudo apt-get install -y poppler-utils ghostscript
+          sudo apt-get install -y poppler-utils ghostscript ffmpeg
+      - name: Safely increase reminder audio loudness
+        run: |
+          set -euo pipefail
+          SOURCE=app/src/main/res/raw/ya_hamel_al_quran.mp3
+          test -s "$SOURCE"
+          ffmpeg -hide_banner -loglevel error -y -i "$SOURCE" \
+            -af "loudnorm=I=-9:TP=-1.0:LRA=7" \
+            -c:a libmp3lame -b:a 256k /tmp/ya_hamel_al_quran_louder.mp3
+          test -s /tmp/ya_hamel_al_quran_louder.mp3
+          mv /tmp/ya_hamel_al_quran_louder.mp3 "$SOURCE"
+          echo "Reminder audio normalized to a stronger -9 LUFS target with -1 dBTP peak ceiling."
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -123,7 +134,7 @@ jobs:
           {
             echo "App: Khatma Quran"
             echo "Version: 1.6.0-beta4"
-            echo "Version code: 20"
+            echo "Version code: 21"
             echo "Package: com.khatma.quran"
             echo "Embedded Warsh PDF pages: $EMBEDDED_PAGES"
             echo "APK bytes: $APK_SIZE"
