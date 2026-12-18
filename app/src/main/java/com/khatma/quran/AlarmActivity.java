@@ -87,7 +87,7 @@ public class AlarmActivity extends Activity {
             stopService(new Intent(this, AlarmService.class));
             ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).cancel(4108);
             Intent launch = getPackageManager().getLaunchIntentForPackage(getPackageName());
-            if (launch != null) { launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP); startActivity(launch); }
+            if (launch != null) { launch.putExtra("open_wird", true); launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP); startActivity(launch); }
             finish();
         });
         setContentView(root);
