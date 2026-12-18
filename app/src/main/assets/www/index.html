@@ -137,7 +137,7 @@ pageArea.addEventListener('click',()=>{if(Date.now()>=ignoreTapUntil)toggleBars(
 
 function localDateISO(d=new Date()){const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return y+'-'+m+'-'+day;}
 const gregMonths=['جانفي','فيفري','مارس','أفريل','ماي','جوان','جويلية','أوت','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-function dualDateText(date=new Date()){const wd=new Intl.DateTimeFormat('ar-TN',{weekday:'long'}).format(date);const g=wd+' '+date.getDate()+' '+gregMonths[date.getMonth()]+' '+date.getFullYear()+'م';let h='';try{h=new Intl.DateTimeFormat('ar-TN-u-ca-islamic',{day:'numeric',month:'long',year:'numeric'}).format(date)+' هـ';}catch(e){h='التاريخ الهجري غير متاح على هذا الجهاز';}return {greg:g,hijri:h};}
+function dualDateText(date=new Date()){const wd=new Intl.DateTimeFormat('ar-TN',{weekday:'long'}).format(date);const g=wd+' '+date.getDate()+' '+gregMonths[date.getMonth()]+' '+date.getFullYear()+'م';const adjusted=new Date(date.getTime()+(Number(featureState.hijriOffset)||0)*86400000);let h='';try{h=new Intl.DateTimeFormat('ar-TN-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(adjusted)+' هـ';}catch(e){h='التاريخ الهجري غير متاح على هذا الجهاز';}return {greg:g,hijri:h};}
 function renderDualDate(){const el=$('dualDate');if(!el)return;const d=dualDateText();el.innerHTML='<div>الميلادي: '+safeText(d.greg)+'</div><div>الهجري: '+safeText(d.hijri)+'</div>';}
 function saveFeatureState(){localStorage.setItem(STORE,JSON.stringify(featureState));updateFeaturesUI();}
 function pageNo(){return Math.max(1,current-6);}function totalPages(){return pdf?pdf.numPages-6:604;}
@@ -154,7 +154,7 @@ function planDayInfo(p=featureState.plan){
  const elapsed=Math.min(day,days),total=totalPages();
  const before=Math.floor((elapsed-1)*total/days),through=Math.floor(elapsed*total/days);
  const pages=featureState.readPages||[],readToday=Number((featureState.dailyRead||{})[today]||0);
- const cumulativeRead=pages.length,cumulativeTarget=through,balance=cumulativeTarget-cumulativeRead;
+ const cumulativeRead=Math.max(pages.length,Number(featureState.highestProgress)||0,Number(featureState.savedProgress)||0),cumulativeTarget=through,balance=cumulativeTarget-cumulativeRead;
  return {day,days,total,before,through,startPage:before+1,endPage:through,readToday,cumulativeRead,cumulativeTarget,balance,complete:day>days};
 }
 function openPlan(){
