@@ -112,6 +112,7 @@ jobs:
           test "$APK_SIZE" -gt 10000000
           mkdir -p dist
           cp "$APK" dist/Khatma-Beta-1.5.0.apk
+          cp USER-GUIDE.txt dist/USER-GUIDE.txt
           (cd dist && sha256sum Khatma-Beta-1.5.0.apk > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
           {
             echo "App: Khatma Quran"
