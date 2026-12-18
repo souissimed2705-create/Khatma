@@ -50,6 +50,35 @@ main{padding:16px;max-width:760px;margin:auto}.card{background:var(--panel);bord
 #pageArea{overscroll-behavior:none}
 .pageLayer{overflow:hidden;contain:layout paint}
 .pageCanvas{pointer-events:none;-webkit-user-drag:none}
+
+/* Premium home-screen redesign — all decoration is local and works offline. */
+#home{background:radial-gradient(ellipse at 50% -12%,rgba(36,105,82,.42),transparent 52%),linear-gradient(160deg,#071510 0%,#0b100e 48%,#100d09 100%);color:#f7f2e7}
+#home header{position:relative;isolation:isolate;overflow:hidden;padding:calc(26px + env(safe-area-inset-top)) 20px 22px;background:linear-gradient(125deg,#0d382b 0%,#10291f 52%,#15140e 100%);border:0;border-bottom:1px solid rgba(212,177,104,.42);box-shadow:0 12px 34px #0006}
+#home header:before{content:"";position:absolute;z-index:-1;inset:-35%;opacity:.18;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23d9bd7b' stroke-width='1.2'%3E%3Cpath d='M60 4 76 20 100 20 100 44 116 60 100 76 100 100 76 100 60 116 44 100 20 100 20 76 4 60 20 44 20 20 44 20Z'/%3E%3Cpath d='M60 20 80 40 80 80 60 100 40 80 40 40Z M0 60h120 M60 0v120'/%3E%3Ccircle cx='60' cy='60' r='28'/%3E%3C/g%3E%3C/svg%3E");background-size:120px 120px;transform:rotate(14deg)}
+#home header:after{content:"۞";position:absolute;left:18px;top:28px;color:#e1c47f;font-size:74px;line-height:1;opacity:.18}
+#home .brand{font-family:serif;font-size:34px;letter-spacing:1px;color:#f0d79e;text-shadow:0 3px 16px #0008}
+#home .sub{color:#d2c6a9}
+#home main{max-width:680px;padding:16px 15px 32px}
+#home .card{position:relative;overflow:hidden;background:linear-gradient(145deg,rgba(25,48,39,.96),rgba(19,25,21,.98));border:1px solid rgba(204,171,105,.26);border-radius:22px;padding:19px;margin:13px 0;box-shadow:0 12px 28px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.035)}
+#home .card:first-child{background:linear-gradient(130deg,#173e30,#142a22 60%,#252014);border-color:rgba(219,187,119,.45)}
+#home .card:first-child:after{content:"☾";position:absolute;left:20px;top:8px;color:#e5c77f;font-family:serif;font-size:90px;opacity:.12;pointer-events:none}
+#home h2{color:#e4c783;font-size:18px;letter-spacing:.2px}
+#home p{color:#e0d9c9}
+#home .actions button,#home .quick-grid button{border-radius:14px;min-height:49px;background:linear-gradient(145deg,#d9bd7b,#b18a45);color:#172018;box-shadow:0 5px 12px #0003}
+#home .actions button+button,#home .quick-grid button:not(.primary){background:rgba(236,220,183,.08);border:1px solid rgba(218,188,126,.42);color:#f2e7cb;box-shadow:none}
+#home .metric{border-bottom-color:rgba(220,194,145,.13);color:#e8dfcd;padding:11px 0}
+#home .metric strong{color:#f1d89f;font-variant-numeric:tabular-nums}
+#home .progress-track{height:10px;background:#27352d;border:1px solid #435343}
+#home .progress-fill{background:linear-gradient(90deg,#8b713c,#e7cd8c);border-radius:20px}
+#home .small{color:#bdb6a6}
+#home #toolsBtn{background:linear-gradient(120deg,#254c3b,#1c382d);color:#f0d79e;border:1px solid rgba(220,188,120,.4);box-shadow:none}
+#home .card:nth-child(3){background:linear-gradient(145deg,#171d18,#15140f)}
+#readerTop button,#readerBottom button{border:1px solid rgba(230,205,151,.28);box-shadow:0 2px 8px #0003}
+#bookmarkBtn{background:#284638;color:#f4e2b5;border:1px solid #a98a50}
+#featureCard{background:linear-gradient(150deg,#172c22,#1d1b18 70%);border-color:#9b7c45}
+#featureCard .feature-item{background:#26372d;border-color:#5b6349}
+#featureCard input{background:#111a15;border-color:#6b6247}
+@media(min-width:600px){#home main{padding-top:22px}#home .card{padding:23px}}
 </style>
 </head>
 <body>
@@ -59,7 +88,7 @@ main{padding:16px;max-width:760px;margin:auto}.card{background:var(--panel);bord
 <section class="card"><h2>المصحف</h2><p>مصحف التجويد برواية ورش عن نافع من طريق الأزرق.</p><p id="status" class="small">جارٍ تحميل المصحف المدمج...</p></section>
 </main></div>
 <div id="reader"><div id="pageArea"><div class="pageLayer" id="layerA"><canvas class="pageCanvas" id="canvasA"></canvas></div><div class="pageLayer" id="layerB" style="display:none"><canvas class="pageCanvas" id="canvasB"></canvas></div></div>
-<div id="readerTop"><button id="backBtn">عودة</button><div id="pageTitle">مصحف ورش</div><button id="tocBtn">الفهرس</button></div>
+<div id="readerTop"><button id="backBtn">عودة</button><div id="pageTitle">مصحف ورش</div><button id="bookmarkBtn">☆ علامة</button><button id="tocBtn">الفهرس</button></div>
 <div id="readerBottom"><button id="prevBtn">السابق</button><span id="pageInfo">—</span><button id="readerSaveBtn" style="min-width:105px">حفظ الصفحة</button><button id="nextBtn">التالي</button></div></div>
 <div id="drawer"><div id="drawerPanel"><h2>فهرس السور <button id="closeDrawer">إغلاق</button></h2><p id="indexStatus" class="small">جارٍ إعداد الفهرس من عناوين السور داخل المصحف...</p><div id="surahList"></div></div></div>
 <div id="featurePanel"><div id="featureCard"><h2><span id="featureTitle">خيارات خَتْمَة</span><button id="featureClose">إغلاق</button></h2><div id="featureBody"></div></div></div>
@@ -104,7 +133,7 @@ async function buildIndex(){
 function renderIndex(){const list=$('surahList');list.innerHTML='';surahs.forEach((name,i)=>{const b=document.createElement('button');b.className='surah';b.textContent=name+' — صفحة '+indexMap[i].page;b.onclick=()=>{closeIndex();showPage(indexMap[i].pdfPage,false);};list.appendChild(b);});$('indexStatus').textContent='يعرض الفهرس رقم الصفحة المطبوع في المصحف، ويفتح السورة من موضعها الصحيح.';}
 function openIndex(){$('drawer').classList.add('open');buildIndex();}
 function closeIndex(){$('drawer').classList.remove('open')}
-$('openBtn').onclick=openReader;$('continueBtn').onclick=openReader;$('backBtn').onclick=closeReader;$('prevBtn').onclick=()=>showPage(current-1,true);$('nextBtn').onclick=()=>showPage(current+1,true);$('tocBtn').onclick=openIndex;$('closeDrawer').onclick=closeIndex;$('drawer').onclick=e=>{if(e.target===$('drawer'))closeIndex()};
+$('bookmarkBtn').onclick=addBookmark;$('openBtn').onclick=openReader;$('continueBtn').onclick=openReader;$('backBtn').onclick=closeReader;$('prevBtn').onclick=()=>showPage(current-1,true);$('nextBtn').onclick=()=>showPage(current+1,true);$('tocBtn').onclick=openIndex;$('closeDrawer').onclick=closeIndex;$('drawer').onclick=e=>{if(e.target===$('drawer'))closeIndex()};
 let dragState=null,ignoreTapUntil=0,gestureClickBlock=0;
 const pageArea=$('pageArea');
 function layerX(layer,x){if(layer)layer.style.transform='translate3d('+x+'px,0,0)';}
@@ -175,7 +204,12 @@ function openToday(){
  $('goWird').onclick=()=>{closePanel();showPage(m.startPage+6,false);};
 }
 function saveCurrentPage(){const p=pageNo(),previous=Number(featureState.highestProgress)||Number(featureState.savedProgress)||0,delta=Math.max(0,p-previous);featureState.savedProgress=p;featureState.highestProgress=Math.max(previous,p);featureState.readPages=featureState.readPages||[];for(let n=1;n<=p;n++){if(!featureState.readPages.includes(n))featureState.readPages.push(n);}featureState.dailyRead=featureState.dailyRead||{};const day=localDateISO();featureState.dailyRead[day]=Number(featureState.dailyRead[day]||0)+delta;featureState.history=featureState.history||[];const stamp=dualDateText();featureState.history.push({page:p,date:stamp.greg+' | '+stamp.hijri,gregorian:stamp.greg,hijri:stamp.hijri,added:delta});if(featureState.history.length>120)featureState.history=featureState.history.slice(-120);saveFeatureState();updateReaderLabels();alert(delta?'تم حفظ الصفحة '+p+' وإضافة '+delta+' صفحة إلى إنجازك.':'تم حفظ موضع الصفحة '+p+' دون احتساب صفحات مكررة.');}
-function addBookmark(){const name=prompt('اسم العلامة لهذه الصفحة:','علامة صفحة '+pageNo());if(name===null)return;featureState.bookmarks=featureState.bookmarks||[];featureState.bookmarks.push({name:name.trim()||('صفحة '+pageNo()),page:pageNo(),created:Date.now()});saveFeatureState();}
+function addBookmark(){
+ const p=pageNo();
+ showPanel('حفظ علامة مرجعية','<p>احفظ هذا الموضع باسم يسهل تذكّره، لتعود إليه لاحقاً من قائمة العلامات.</p><label for="bookmarkName">اسم العلامة</label><input id="bookmarkName" maxlength="48" value="متابعة القراءة — صفحة '+p+'" placeholder="مثال: موضع المراجعة"><div class="feature-row"><button class="primary" id="confirmBookmark">حفظ العلامة</button><button id="cancelBookmark">إلغاء</button></div>');
+ $('confirmBookmark').onclick=()=>{const name=($('bookmarkName').value||'').trim()||('صفحة '+p);featureState.bookmarks=featureState.bookmarks||[];featureState.bookmarks.push({name,page:p,created:Date.now()});saveFeatureState();closePanel();};
+ $('cancelBookmark').onclick=closePanel;
+}
 function openReadingStats(){const count=Math.max((featureState.readPages||[]).length,Number(featureState.highestProgress)||0,Number(featureState.savedProgress)||0),daily=Number((featureState.dailyRead||{})[localDateISO()]||0),m=planDayInfo(),target=m?m.endPage-m.before:20;showPanel('متابعة القراءة','<div class="metric"><span>ورد اليوم</span><strong>'+daily+' / '+target+'</strong></div><div class="metric"><span>إجمالي الختمة</span><strong>'+count+' / '+totalPages()+'</strong></div>');}
 function openHijriAdjustment(){const current=Number(featureState.hijriOffset)||0;showPanel('تعديل التاريخ الهجري','<p>التاريخ محسوب آلياً. استخدم التعديل فقط إذا اختلف عن التقويم المحلي المعتمد.</p><div class="feature-row"><button id="hijriMinus">تأخير يوماً</button><button id="hijriReset">تلقائي</button><button id="hijriPlus">تقديم يوماً</button></div><p class="small">التعديل الحالي: '+(current===0?'دون تعديل':current>0?'تقديم '+current+' يوم':'تأخير '+Math.abs(current)+' يوم')+'</p>');$('hijriMinus').onclick=()=>{featureState.hijriOffset=-1;saveFeatureState();openHijriAdjustment();};$('hijriPlus').onclick=()=>{featureState.hijriOffset=1;saveFeatureState();openHijriAdjustment();};$('hijriReset').onclick=()=>{featureState.hijriOffset=0;saveFeatureState();openHijriAdjustment();};}
 function openTools(){showPanel('أدوات الختمة','<p>اختر ما تريد متابعته.</p><div class="feature-row"><button id="toolBookmarks">العلامات المحفوظة</button><button id="toolStats">عدد القراءة</button></div><div class="feature-row"><button class="primary" id="toolPlan">خطة الختمة والورد اليومي</button><button id="toolToday">ورد اليوم</button><button id="toolHistory">سجل القراءة</button></div><button id="adjustHijriBtn">تعديل التاريخ الهجري</button>');$('toolBookmarks').onclick=openBookmarks;$('toolStats').onclick=openReadingStats;$('toolPlan').onclick=openPlan;$('toolToday').onclick=openToday;$('toolHistory').onclick=openHistory;$('adjustHijriBtn').onclick=openHijriAdjustment;}
