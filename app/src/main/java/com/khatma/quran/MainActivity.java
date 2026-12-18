@@ -150,6 +150,14 @@ public class MainActivity extends Activity {
                 public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, android.webkit.WebResourceRequest request) {
                     return assetLoader.shouldInterceptRequest(request.getUrl());
                 }
+                @Override
+                public void onPageFinished(WebView view, String url) {
+                    super.onPageFinished(view, url);
+                    if (getIntent() != null && getIntent().getBooleanExtra("open_wird", false)) {
+                        view.evaluateJavascript("window.khatmaOpenToday && window.khatmaOpenToday()", null);
+                        getIntent().removeExtra("open_wird");
+                    }
+                }
             });
             webView.setWebChromeClient(new WebChromeClient());
             webView.addJavascriptInterface(new ReminderBridge(), "AndroidReminder");
@@ -194,6 +202,16 @@ public class MainActivity extends Activity {
                 if (!"true".equals(value)) finish();
             }
         );
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.getBooleanExtra("open_wird", false) && webView != null) {
+            webView.evaluateJavascript("window.khatmaOpenToday && window.khatmaOpenToday()", null);
+            intent.removeExtra("open_wird");
+        }
     }
 
     @Override
