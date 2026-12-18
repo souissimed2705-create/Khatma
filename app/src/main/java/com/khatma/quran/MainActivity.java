@@ -12,6 +12,7 @@ import android.webkit.WebSettings;
 import android.webkit.JavascriptInterface;
 import android.app.AlarmManager;
 import android.app.TimePickerDialog;
+import android.app.NotificationManager;
 import android.widget.TimePicker;
 import java.util.Locale;
 import android.content.SharedPreferences;
@@ -45,6 +46,14 @@ public class MainActivity extends Activity {
             AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
             if (!am.canScheduleExactAlarms()) {
                 try { startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName()))); }
+                catch (Exception ignored) { }
+                return;
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 34) {
+            NotificationManager notifications = getSystemService(NotificationManager.class);
+            if (notifications != null && !notifications.canUseFullScreenIntent()) {
+                try { startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + getPackageName()))); }
                 catch (Exception ignored) { }
                 return;
             }
