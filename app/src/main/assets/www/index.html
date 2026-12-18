@@ -160,6 +160,13 @@ $('setStartBtn').onclick=()=>{featureState.rangeStart=pageNo();saveFeatureState(
 $('saveRangeBtn').onclick=()=>{if(!featureState.rangeStart||!featureState.rangeEnd){alert('احفظ بداية الورد ونهايته أولاً.');return;}if(featureState.rangeEnd<featureState.rangeStart){alert('صفحة النهاية يجب ألا تسبق صفحة البداية.');return;}featureState.savedRanges=featureState.savedRanges||[];featureState.savedRanges.push({start:featureState.rangeStart,end:featureState.rangeEnd,date:new Date().toLocaleDateString('ar-TN')});saveFeatureState();alert('تم حفظ نطاق القراءة.');};
 $('bookmarkBtn').onclick=addBookmark;$('readerBookmarkBtn').onclick=addBookmark;$('readerMarkBtn').onclick=()=>{markCurrentRead();alert('تم تسجيل الصفحة '+pageNo()+' ضمن الصفحات المقروءة.');};$('markRangeBtn').onclick=()=>{if(!featureState.rangeStart||!featureState.rangeEnd||featureState.rangeEnd<featureState.rangeStart){alert('احفظ بداية ونهاية صحيحتين أولاً.');return;}featureState.readPages=featureState.readPages||[];for(let p=featureState.rangeStart;p<=featureState.rangeEnd;p++)if(!featureState.readPages.includes(p))featureState.readPages.push(p);saveFeatureState();alert('تم تسجيل النطاق ضمن الصفحات المقروءة.');};$('bookmarksBtn').onclick=openBookmarks;$('settingsHomeBtn').onclick=openSettings;$('settingsBtn').onclick=openSettings;updateFeaturesUI();
 
+window.khatmaHandleBack=()=>{
+ if($('featurePanel').classList.contains('open')){closePanel();return true;}
+ if($('drawer').classList.contains('open')){closeIndex();return true;}
+ if($('reader').classList.contains('active')){closeReader();return true;}
+ return false;
+};
+
 window.addEventListener('resize',()=>{if($('reader').classList.contains('active'))showPage(current,false)});
 $('openBtn').disabled=true;$('continueBtn').disabled=true;loadPdf().then(()=>{$('openBtn').disabled=false;$('continueBtn').disabled=false;});
 </script></body></html>
