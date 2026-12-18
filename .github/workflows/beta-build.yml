@@ -189,6 +189,6 @@ jobs:
             echo "The APK, checksum, and build information are available in the workflow artifact."
             echo
             echo "Package: com.khatma.quran"
-            echo "Version: 1.6.0-beta1"
+            echo "Version: 1.6.0-beta2"
             echo "Commit: $GITHUB_SHA"
           } >> "$GITHUB_STEP_SUMMARY"
