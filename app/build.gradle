@@ -10,8 +10,8 @@ android {
         applicationId 'com.khatma.quran'
         minSdk 23
         targetSdk 35
-        versionCode 19
-        versionName '1.6.0-beta2'
+        versionCode 20
+        versionName '1.6.0-beta3'
     }
 
     sourceSets {
