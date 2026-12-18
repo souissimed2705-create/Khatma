@@ -152,8 +152,8 @@ jobs:
           echo "Persistent signing certificate SHA-256: $CERT_SHA256"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/apk-badging.txt
           grep -q "com.khatma.quran" /tmp/apk-badging.txt
-          grep -q "versionCode='25'" /tmp/apk-badging.txt
-          grep -q "versionName='1.6.0-beta8'" /tmp/apk-badging.txt
+          grep -q "versionCode='26'" /tmp/apk-badging.txt
+          grep -q "versionName='1.6.0-beta9'" /tmp/apk-badging.txt
           AUDIO_ENTRY=$(unzip -Z1 "$APK" | awk '/^res\/[^/]+\.mp3$/ {print; exit}')
           test -n "$AUDIO_ENTRY"
           echo "Found embedded reminder audio: $AUDIO_ENTRY"
@@ -171,12 +171,12 @@ jobs:
           echo "Final APK bytes: $APK_SIZE"
           test "$APK_SIZE" -gt 10000000
           mkdir -p dist
-          cp "$APK" dist/Khatma-Beta-1.6.0-beta8.apk
+          cp "$APK" dist/Khatma-Beta-1.6.0-beta9.apk
           cp USER-GUIDE.txt dist/USER-GUIDE.txt
-          (cd dist && sha256sum Khatma-Beta-1.6.0-beta8.apk > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+          (cd dist && sha256sum Khatma-Beta-1.6.0-beta9.apk > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
           {
             echo "App: Khatma Quran"
-            echo "Version: 1.6.0-beta8"
+            echo "Version: 1.6.0-beta9"
             echo "Version code: 25"
             echo "Package: com.khatma.quran"
             echo "Embedded Warsh PDF pages: $EMBEDDED_PAGES"
@@ -184,24 +184,24 @@ jobs:
             echo "Signing certificate SHA-256: $CERT_SHA256"
             echo "Commit: $(git rev-parse HEAD)"
           } > dist/BUILD-INFO.txt
-          unzip -t dist/Khatma-Beta-1.6.0-beta8.apk
+          unzip -t dist/Khatma-Beta-1.6.0-beta9.apk
       - name: Upload verified APK and checksums
         uses: actions/upload-artifact@v4
         with:
-          name: Khatma-Beta-1.6.0-beta8-Verified-APK
+          name: Khatma-Beta-1.6.0-beta9-Verified-APK
           path: dist/
           retention-days: 14
       - name: Publish permanent GitHub beta release
         if: github.event_name == 'push' && github.ref == 'refs/heads/beta/1.6.0-polish'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.6.0-beta8-polish
+          tag_name: v1.6.0-beta9-polish
           target_commitish: ${{ steps.signing.outputs.commit }}
           name: خَتْمَة 1.6.0 — النسخة التجريبية الثامنة
           prerelease: true
           generate_release_notes: true
           files: |
-            dist/Khatma-Beta-1.6.0-beta8.apk
+            dist/Khatma-Beta-1.6.0-beta9.apk
             dist/USER-GUIDE.txt
             dist/BUILD-INFO.txt
             dist/SHA256SUMS.txt
@@ -209,18 +209,18 @@ jobs:
         continue-on-error: true
         run: |
           set -euo pipefail
-          APK=dist/Khatma-Beta-1.6.0-beta8.apk
+          APK=dist/Khatma-Beta-1.6.0-beta9.apk
           APK_SIZE=$(stat -c%s "$APK")
           test "$APK_SIZE" -lt 1000000000
           HTTP_CODE=$(curl --silent --show-error --connect-timeout 30 --max-time 1800 \
             -o /tmp/easysend-upload.json -w "%{http_code}" \
-            -F "files[]=@$APK;filename=Khatma-Beta-1.6.0-beta8.apk;type=application/vnd.android.package-archive" \
+            -F "files[]=@$APK;filename=Khatma-Beta-1.6.0-beta9.apk;type=application/vnd.android.package-archive" \
             "https://easysend.co/api/v1/upload")
           echo "EasySend upload HTTP status: $HTTP_CODE"
           test "$HTTP_CODE" = "201"
           python3 - <<'PY'
           import json, os
-          expected=os.path.getsize('dist/Khatma-Beta-1.6.0-beta8.apk')
+          expected=os.path.getsize('dist/Khatma-Beta-1.6.0-beta9.apk')
           with open('/tmp/easysend-upload.json') as f:
               data=json.load(f)
           if data.get('success') is not True:
@@ -228,7 +228,7 @@ jobs:
           code=data.get('short_code')
           share_path=data.get('share_url')
           files=data.get('files') or []
-          match=next((x for x in files if x.get('name')=='Khatma-Beta-1.6.0-beta8.apk'), None)
+          match=next((x for x in files if x.get('name')=='Khatma-Beta-1.6.0-beta9.apk'), None)
           if not code or not share_path or not match:
               raise SystemExit('EasySend response did not include the expected APK share link')
           if int(match.get('size', -1)) != expected:
@@ -238,7 +238,7 @@ jobs:
           print('Temporary APK share link:', url)
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as out:
               out.write('## Direct APK download\\n\\n')
-              out.write('Version: 1.6.0-beta8\\n\\n')
+              out.write('Version: 1.6.0-beta9\\n\\n')
               out.write(f'File size: {expected} bytes\\n\\n')
               out.write('Temporary EasySend link (expires after 3 days):\\n\\n')
               out.write(url+'\\n')
@@ -251,6 +251,6 @@ jobs:
             echo "The APK, checksum, and build information are available in the workflow artifact."
             echo
             echo "Package: com.khatma.quran"
-            echo "Version: 1.6.0-beta8"
+            echo "Version: 1.6.0-beta9"
             echo "Commit: $GITHUB_SHA"
           } >> "$GITHUB_STEP_SUMMARY"
