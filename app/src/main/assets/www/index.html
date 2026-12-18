@@ -150,6 +150,20 @@ button:disabled{opacity:.48;filter:grayscale(.35);transform:none;box-shadow:0 3p
 }
 @media (prefers-reduced-motion:reduce){button{transition:none}}
 
+
+/* Compact clipped-corner back controls on every nested app screen. */
+#backBtn,#closeDrawer,#featureClose{
+  min-width:42px;min-height:42px;padding:7px 12px;
+  border-radius:11px 4px 11px 11px;
+  clip-path:polygon(0 0,100% 0,100% 72%,72% 100%,0 100%);
+  display:inline-flex;align-items:center;justify-content:center;
+  gap:5px;font-weight:900;
+}
+#backBtn:after,#closeDrawer:after,#featureClose:after{
+  content:"↶";font-size:17px;line-height:1;
+}
+#readerTop #backBtn{background:linear-gradient(145deg,#326c52,#173d2d);color:#f8e9c1;border-color:#d4b66e}
+#drawerPanel h2 #closeDrawer,#featureCard h2 #featureClose{flex-shrink:0}
 </style>
 </head>
 <body>
@@ -159,10 +173,10 @@ button:disabled{opacity:.48;filter:grayscale(.35);transform:none;box-shadow:0 3p
 <section class="card"><h2>المصحف</h2><p>مصحف التجويد برواية ورش عن نافع من طريق الأزرق.</p><p id="status" class="small">جارٍ تحميل المصحف المدمج...</p></section>
 </main></div>
 <div id="reader"><div id="pageArea"><div class="pageLayer" id="layerA"><canvas class="pageCanvas" id="canvasA"></canvas></div><div class="pageLayer" id="layerB" style="display:none"><canvas class="pageCanvas" id="canvasB"></canvas></div></div>
-<div id="readerTop"><button id="backBtn">عودة</button><div id="pageTitle">مصحف ورش</div><button id="bookmarkBtn">☆ علامة</button><button id="tocBtn">الفهرس</button></div>
+<div id="readerTop"><button id="backBtn" aria-label="العودة إلى الصفحة السابقة">عودة</button><div id="pageTitle">مصحف ورش</div><button id="bookmarkBtn">☆ علامة</button><button id="tocBtn">الفهرس</button></div>
 <div id="readerBottom"><button id="prevBtn">السابق</button><span id="pageInfo">—</span><button id="readerSaveBtn" style="min-width:105px">حفظ الصفحة</button><button id="nextBtn">التالي</button></div></div>
-<div id="drawer"><div id="drawerPanel"><h2>فهرس السور <button id="closeDrawer">إغلاق</button></h2><p id="indexStatus" class="small">جارٍ إعداد الفهرس من عناوين السور داخل المصحف...</p><div id="surahList"></div></div></div>
-<div id="featurePanel"><div id="featureCard"><h2><span id="featureTitle">خيارات خَتْمَة</span><button id="featureClose">إغلاق</button></h2><div id="featureBody"></div></div></div>
+<div id="drawer"><div id="drawerPanel"><h2>فهرس السور <button id="closeDrawer" aria-label="العودة من الفهرس">عودة</button></h2><p id="indexStatus" class="small">جارٍ إعداد الفهرس من عناوين السور داخل المصحف...</p><div id="surahList"></div></div></div>
+<div id="featurePanel"><div id="featureCard"><h2><span id="featureTitle">خيارات خَتْمَة</span><button id="featureClose" aria-label="العودة إلى الصفحة السابقة">عودة</button></h2><div id="featureBody"></div></div></div>
 <script type="module">
 import * as pdfjsLib from './pdf.mjs';
 pdfjsLib.GlobalWorkerOptions.workerSrc='./pdf.worker.mjs';
