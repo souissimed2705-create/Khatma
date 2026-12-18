@@ -100,8 +100,8 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/apk-badging.txt
           grep -q "com.khatma.quran" /tmp/apk-badging.txt
-          grep -q "versionCode='19'" /tmp/apk-badging.txt
-          grep -q "versionName='1.6.0-beta2'" /tmp/apk-badging.txt
+          grep -q "versionCode='20'" /tmp/apk-badging.txt
+          grep -q "versionName='1.6.0-beta3'" /tmp/apk-badging.txt
           unzip -p "$APK" assets/www/quran.pdf > /tmp/quran-from-apk.pdf
           test "$(head -c 4 /tmp/quran-from-apk.pdf)" = "%PDF"
           EMBEDDED_PAGES=$(pdfinfo /tmp/quran-from-apk.pdf | awk '/^Pages:/ {print $2}')
@@ -111,13 +111,13 @@ jobs:
           echo "Final APK bytes: $APK_SIZE"
           test "$APK_SIZE" -gt 10000000
           mkdir -p dist
-          cp "$APK" dist/Khatma-Beta-1.6.0.apk
+          cp "$APK" dist/Khatma-Beta-1.6.0-beta3.apk
           cp USER-GUIDE.txt dist/USER-GUIDE.txt
           (cd dist && sha256sum Khatma-Beta-1.6.0.apk > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
           {
             echo "App: Khatma Quran"
-            echo "Version: 1.6.0-beta2"
-            echo "Version code: 18"
+            echo "Version: 1.6.0-beta3"
+            echo "Version code: 20"
             echo "Package: com.khatma.quran"
             echo "Embedded Warsh PDF pages: $EMBEDDED_PAGES"
             echo "APK bytes: $APK_SIZE"
@@ -134,8 +134,8 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/beta/1.6.0-polish'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.6.0-beta2-polish
-          name: خَتْمَة 1.6.0 — النسخة التجريبية الثانية
+          tag_name: v1.6.0-beta3-polish
+          name: خَتْمَة 1.6.0 — النسخة التجريبية الثالثة
           prerelease: true
           generate_release_notes: true
           files: |
@@ -176,7 +176,7 @@ jobs:
           print('Temporary APK share link:', url)
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as out:
               out.write('## Direct APK download\\n\\n')
-              out.write('Version: 1.6.0-beta2\\n\\n')
+              out.write('Version: 1.6.0-beta3\\n\\n')
               out.write(f'File size: {expected} bytes\\n\\n')
               out.write('Temporary EasySend link (expires after 3 days):\\n\\n')
               out.write(url+'\\n')
@@ -189,6 +189,6 @@ jobs:
             echo "The APK, checksum, and build information are available in the workflow artifact."
             echo
             echo "Package: com.khatma.quran"
-            echo "Version: 1.6.0-beta2"
+            echo "Version: 1.6.0-beta3"
             echo "Commit: $GITHUB_SHA"
           } >> "$GITHUB_STEP_SUMMARY"
