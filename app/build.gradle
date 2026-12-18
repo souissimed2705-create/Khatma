@@ -10,8 +10,28 @@ android {
         applicationId 'com.khatma.quran'
         minSdk 23
         targetSdk 35
-        versionCode 24
-        versionName '1.6.0-beta7'
+        versionCode 25
+        versionName '1.6.0-beta8'
+    }
+
+
+    signingConfigs {
+        release {
+            // This keystore is decrypted from the encrypted repository copy by GitHub Actions.
+            // The same persistent key is reused for every future release.
+            storeFile file('../signing/khatma-release.jks')
+            storeType 'JKS'
+            storePassword System.getenv('KHATMA_SIGNING_PASSWORD') ?: ''
+            keyAlias 'khatma-release'
+            keyPassword System.getenv('KHATMA_SIGNING_PASSWORD') ?: ''
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
     }
 
     sourceSets {

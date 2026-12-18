@@ -5,16 +5,17 @@ import android.os.Bundle;
 import android.graphics.Color;
 import android.view.View;
 import android.view.Gravity;
+import android.widget.LinearLayout;
+import android.widget.NumberPicker;
+import android.widget.TextView;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.JavascriptInterface;
 import android.app.AlarmManager;
-import android.app.TimePickerDialog;
 import android.app.NotificationManager;
 import android.app.AlertDialog;
-import android.widget.TimePicker;
 import java.util.Locale;
 import android.content.SharedPreferences;
 import android.content.Intent;
@@ -140,16 +141,78 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void pickReminderTime(int hour, int minute) {
             runOnUiThread(() -> {
-                TimePickerDialog picker = new TimePickerDialog(MainActivity.this,
-                    (TimePicker view, int selectedHour, int selectedMinute) -> {
+                // Numeric hour/minute wheels replace Android's circular analog clock face.
+                LinearLayout pickerLayout = new LinearLayout(MainActivity.this);
+                pickerLayout.setOrientation(LinearLayout.HORIZONTAL);
+                pickerLayout.setGravity(Gravity.CENTER);
+                pickerLayout.setPadding(dp(18), dp(8), dp(18), dp(8));
+
+                NumberPicker hourPicker = new NumberPicker(MainActivity.this);
+                hourPicker.setMinValue(0);
+                hourPicker.setMaxValue(23);
+                hourPicker.setValue(Math.max(0, Math.min(23, hour)));
+                hourPicker.setFormatter(value -> String.format(Locale.US, "%02d", value));
+                hourPicker.setWrapSelectorWheel(true);
+                hourPicker.setContentDescription("الساعة");
+
+                NumberPicker minutePicker = new NumberPicker(MainActivity.this);
+                minutePicker.setMinValue(0);
+                minutePicker.setMaxValue(59);
+                minutePicker.setValue(Math.max(0, Math.min(59, minute)));
+                minutePicker.setFormatter(value -> String.format(Locale.US, "%02d", value));
+                minutePicker.setWrapSelectorWheel(true);
+                minutePicker.setContentDescription("الدقيقة");
+
+                LinearLayout hourColumn = new LinearLayout(MainActivity.this);
+                hourColumn.setOrientation(LinearLayout.VERTICAL);
+                hourColumn.setGravity(Gravity.CENTER);
+                TextView hourLabel = new TextView(MainActivity.this);
+                hourLabel.setText("الساعة");
+                hourLabel.setTextColor(Color.rgb(48, 43, 34));
+                hourLabel.setTextSize(16);
+                hourLabel.setGravity(Gravity.CENTER);
+                hourColumn.addView(hourLabel, new LinearLayout.LayoutParams(dp(100), dp(30)));
+                hourColumn.addView(hourPicker, new LinearLayout.LayoutParams(dp(100), dp(150)));
+
+                LinearLayout minuteColumn = new LinearLayout(MainActivity.this);
+                minuteColumn.setOrientation(LinearLayout.VERTICAL);
+                minuteColumn.setGravity(Gravity.CENTER);
+                TextView minuteLabel = new TextView(MainActivity.this);
+                minuteLabel.setText("الدقيقة");
+                minuteLabel.setTextColor(Color.rgb(48, 43, 34));
+                minuteLabel.setTextSize(16);
+                minuteLabel.setGravity(Gravity.CENTER);
+                minuteColumn.addView(minuteLabel, new LinearLayout.LayoutParams(dp(100), dp(30)));
+                minuteColumn.addView(minutePicker, new LinearLayout.LayoutParams(dp(100), dp(150)));
+
+                TextView colon = new TextView(MainActivity.this);
+                colon.setText(":");
+                colon.setTextColor(Color.rgb(48, 43, 34));
+                colon.setTextSize(30);
+                colon.setGravity(Gravity.CENTER);
+                pickerLayout.addView(hourColumn);
+                pickerLayout.addView(colon, new LinearLayout.LayoutParams(dp(28), dp(150)));
+                pickerLayout.addView(minuteColumn);
+
+                new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("اختيار وقت التنبيه")
+                    .setMessage("اختر الساعة والدقيقة بالأرقام.")
+                    .setView(pickerLayout)
+                    .setPositiveButton("اعتماد الوقت", (dialog, which) -> {
                         if (webView != null) {
-                            String value = String.format(Locale.US, "%02d:%02d", selectedHour, selectedMinute);
-                            webView.evaluateJavascript("window.setReminderTime && window.setReminderTime('" + value + "')", null);
+                            String value = String.format(Locale.US, "%02d:%02d",
+                                hourPicker.getValue(), minutePicker.getValue());
+                            webView.evaluateJavascript(
+                                "window.setReminderTime && window.setReminderTime('" + value + "')", null);
                         }
-                    }, Math.max(0, Math.min(23, hour)), Math.max(0, Math.min(59, minute)), true);
-                picker.setTitle("اختيار موعد ورد القرآن");
-                picker.show();
+                    })
+                    .setNegativeButton("إلغاء", null)
+                    .show();
             });
+        }
+
+        private int dp(float value) {
+            return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
         }
 
         @JavascriptInterface
