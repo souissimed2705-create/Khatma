@@ -11,6 +11,9 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.JavascriptInterface;
 import android.app.AlarmManager;
+import android.app.TimePickerDialog;
+import android.widget.TimePicker;
+import java.util.Locale;
 import android.content.SharedPreferences;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -58,6 +61,21 @@ public class MainActivity extends Activity {
                 .putInt("days", Math.max(1, Math.min(365, days)))
                 .putString("startDate", startDate == null ? "" : startDate).apply();
             runOnUiThread(() -> ensureReminderSetup());
+        }
+
+        @JavascriptInterface
+        public void pickReminderTime(int hour, int minute) {
+            runOnUiThread(() -> {
+                TimePickerDialog picker = new TimePickerDialog(MainActivity.this,
+                    (TimePicker view, int selectedHour, int selectedMinute) -> {
+                        if (webView != null) {
+                            String value = String.format(Locale.US, "%02d:%02d", selectedHour, selectedMinute);
+                            webView.evaluateJavascript("window.setReminderTime && window.setReminderTime('" + value + "')", null);
+                        }
+                    }, Math.max(0, Math.min(23, hour)), Math.max(0, Math.min(59, minute)), true);
+                picker.setTitle("اختيار موعد ورد القرآن");
+                picker.show();
+            });
         }
 
         @JavascriptInterface
