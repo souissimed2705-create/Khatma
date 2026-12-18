@@ -125,7 +125,8 @@ public class AlarmService extends Service {
                 .setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                 .build();
-            melody = MediaPlayer.create(this, R.raw.ya_hamel_al_quran, attributes);
+            Uri audioUri = Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.ya_hamel_al_quran);
+            melody = MediaPlayer.create(this, audioUri, attributes);
             if (melody != null) {
                 melody.setLooping(true);
                 melody.setVolume(1.0f, 1.0f);
