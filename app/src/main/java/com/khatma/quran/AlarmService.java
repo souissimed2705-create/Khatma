@@ -86,6 +86,7 @@ public class AlarmService extends Service {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setOngoing(true)
             .setAutoCancel(false)
+            .addAction(android.R.drawable.ic_menu_view, "فتح الورد", openPending)
             .addAction(android.R.drawable.ic_media_pause, "إيقاف التنبيه", stopPending)
             .build();
     }
