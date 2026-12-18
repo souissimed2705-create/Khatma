@@ -166,7 +166,7 @@ function openPlan(){
 function openToday(){
  const p=featureState.plan;if(!p){openPlan();return;}
  const m=planDayInfo(p);if(!m)return;
- const status=m.complete?'اكتملت مدة الخطة':m.balance>0?'متأخر '+m.balance+' صفحة':m.balance<0?'متقدم '+Math.abs(m.balance)+' صفحة':'ملتزم بالخطة';
+ const status=m.complete&&m.cumulativeRead>=m.total?'أتممت الختمة':m.complete?'انتهت مدة الخطة':m.balance>0?'متأخر '+m.balance+' صفحة':m.balance<0?'متقدم '+Math.abs(m.balance)+' صفحة':'ملتزم بالخطة';
  const dayLabel=Math.min(m.day,m.days)+' / '+m.days;
  const date=dualDateText();
  showPanel('ورد اليوم','<div class="metric"><span>اليوم من الخطة</span><strong>'+dayLabel+'</strong></div><div class="metric"><span>التاريخ الميلادي</span><strong>'+safeText(date.greg)+'</strong></div><div class="metric"><span>التاريخ الهجري</span><strong>'+safeText(date.hijri)+'</strong></div><div class="metric"><span>ورد اليوم</span><strong>صفحة '+m.startPage+' — '+m.endPage+'</strong></div><div class="metric"><span>إنجاز اليوم</span><strong>'+m.readToday+' / '+(m.endPage-m.before)+'</strong></div><div class="metric"><span>المقروء حتى الآن</span><strong>'+m.cumulativeRead+' / '+m.total+'</strong></div><div class="metric"><span>المطلوب حتى اليوم</span><strong>'+m.cumulativeTarget+'</strong></div><div class="metric"><span>الرصيد التراكمي</span><strong>'+safeText(status)+'</strong></div><div class="feature-row"><button class="primary" id="goWird">الذهاب إلى بداية الورد</button></div>');
