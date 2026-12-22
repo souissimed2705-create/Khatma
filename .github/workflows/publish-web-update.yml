@@ -25,7 +25,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          printf '%s\\n' "www/index.html" "www/pdf.mjs" "www/pdf.worker.mjs" > /tmp/khatma-update-files.txt
+          printf '%s\n' "www/index.html" "www/pdf.mjs" "www/pdf.worker.mjs" > /tmp/khatma-update-files.txt
           echo "changed=true" >> "$GITHUB_OUTPUT"
           echo "The native updater currently activates a complete web layer; the Quran PDF remains excluded."
       - name: Set up Node
