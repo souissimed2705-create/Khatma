@@ -1,0 +1,42 @@
+name: Inspect Algerian Warsh Mushaf PDF
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - .github/workflows/inspect-algerian-mushaf.yml
+
+permissions:
+  contents: read
+
+jobs:
+  download-and-inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install PDF inspection tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+      - name: Download the complete PDF from Dropbox
+        run: |
+          set -euo pipefail
+          mkdir -p output
+          curl --fail --location --retry 4 --retry-all-errors --retry-delay 5 \
+            --connect-timeout 30 --max-time 1800 \
+            --output output/mushaf-warsh-jazair.pdf \
+            'https://www.dropbox.com/scl/fi/znpirpi2r602pvfl57y1k/mushaf-warsh-jazair.pdf?rlkey=a8jmktdhd1jbe5hsg9gege21d&st=jebduvcx&dl=1'
+          test "$(head -c 4 output/mushaf-warsh-jazair.pdf)" = "%PDF"
+          SIZE=$(stat -c%s output/mushaf-warsh-jazair.pdf)
+          echo "Downloaded PDF bytes: $SIZE"
+          test "$SIZE" -gt 50000000
+          pdfinfo output/mushaf-warsh-jazair.pdf | tee output/PDF-INFO.txt
+          sha256sum output/mushaf-warsh-jazair.pdf | tee output/SHA256SUM.txt
+          pdfimages -f 1 -l 2 -list output/mushaf-warsh-jazair.pdf | head -50 || true
+          ls -lh output/mushaf-warsh-jazair.pdf
+      - name: Upload the original PDF and inspection report
+        uses: actions/upload-artifact@v4
+        with:
+          name: Algerian-Warsh-Mushaf-Original-PDF
+          path: output/
+          retention-days: 14
