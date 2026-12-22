@@ -100,8 +100,8 @@ jobs:
           unzip -t "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
           SIGNATURE_INFO=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" 2>&1)
-          printf '%s\\n' "$SIGNATURE_INFO"
-          CERT_SHA256=$(printf '%s\\n' "$SIGNATURE_INFO" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}')
+          printf '%s\n' "$SIGNATURE_INFO"
+          CERT_SHA256=$(printf '%s\n' "$SIGNATURE_INFO" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}')
           test "$CERT_SHA256" = "44691a5cf469b0406af9a6f486f015058bedc42e343268a00dd3887247f8556f"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/apk-badging.txt
           grep -q "com.khatma.quran" /tmp/apk-badging.txt
@@ -165,9 +165,9 @@ jobs:
           print('Confirmed APK upload:', expected, 'bytes')
           print('Temporary APK share link:', url)
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as out:
-              out.write('## Direct APK download\\n\\n')
-              out.write(f'Version: 1.6.0\\n\\nFile size: {expected} bytes\\n\\n')
-              out.write('Temporary EasySend link (expires after 3 days):\\n\\n'+url+'\\n')
+              out.write('## Direct APK download\n\n')
+              out.write(f'Version: 1.6.0\n\nFile size: {expected} bytes\n\n')
+              out.write('Temporary EasySend link (expires after 3 days):\n\n'+url+'\n')
           PY
       - name: Publish build summary
         run: |
