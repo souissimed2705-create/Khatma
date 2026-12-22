@@ -1,14 +1,12 @@
-name: Build Khatma Beta APK
+name: Build Khatma 1.6.0 APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [ main, beta/1.5.0 ]
-  pull_request:
     branches: [ main ]
 
 concurrency:
-  group: khatma-android-beta-1-5-0
+  group: khatma-android-release
   cancel-in-progress: true
 
 permissions:
@@ -33,7 +31,7 @@ jobs:
           yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
           /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
           sudo apt-get update
-          sudo apt-get install -y poppler-utils ghostscript
+          sudo apt-get install -y poppler-utils
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -56,126 +54,130 @@ jobs:
           Path("/tmp/khatma-reader.mjs").write_text(match.group(1), encoding="utf-8")
           PY
           node --check /tmp/khatma-reader.mjs
-      - name: Download higher-resolution Warsh Tajweed Quran
+      - name: Download original high-resolution Warsh Tajweed Quran
         run: |
           mkdir -p app/src/main/assets/www
           curl --fail --location --retry 3 --retry-all-errors --retry-delay 3 \
-            --connect-timeout 30 --max-time 300 \
+            --connect-timeout 30 --max-time 900 \
             --output app/src/main/assets/www/quran.pdf \
             "https://archive.org/download/Warsh_Azraq/w_320.pdf"
           test "$(head -c 4 app/src/main/assets/www/quran.pdf)" = "%PDF"
           SIZE=$(stat -c%s app/src/main/assets/www/quran.pdf)
-          echo "Downloaded Quran PDF bytes: $SIZE"
+          echo "Original Quran PDF bytes: $SIZE"
           test "$SIZE" -gt 1000000
+          test "$SIZE" -lt 900000000
           PAGES=$(pdfinfo app/src/main/assets/www/quran.pdf | awk '/^Pages:/ {print $2}')
-          echo "Verified source PDF pages: $PAGES"
+          echo "Verified original PDF pages: $PAGES"
           test "$PAGES" = "610"
-          echo "Optimizing page images for phone screens at 220 dpi (JPEG quality 90)."
-          gs -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dNOPAUSE -dQUIET -dBATCH \
-            -dDownsampleColorImages=true -dColorImageDownsampleType=/Bicubic -dColorImageResolution=220 -dColorImageDownsampleThreshold=1.0 \
-            -dDownsampleGrayImages=true -dGrayImageDownsampleType=/Bicubic -dGrayImageResolution=220 -dGrayImageDownsampleThreshold=1.0 \
-            -dDownsampleMonoImages=true -dMonoImageDownsampleType=/Subsample -dMonoImageResolution=300 \
-            -dAutoFilterColorImages=false -dColorImageFilter=/DCTEncode -dAutoFilterGrayImages=false -dGrayImageFilter=/DCTEncode -dJPEGQ=90 \
-            -sOutputFile=app/src/main/assets/www/quran-mobile.pdf app/src/main/assets/www/quran.pdf
-          mv app/src/main/assets/www/quran-mobile.pdf app/src/main/assets/www/quran.pdf
-          OPT_PAGES=$(pdfinfo app/src/main/assets/www/quran.pdf | awk '/^Pages:/ {print $2}')
-          test "$OPT_PAGES" = "610"
-          pdfimages -f 1 -l 3 -list app/src/main/assets/www/quran.pdf | head -12
-          SIZE=$(stat -c%s app/src/main/assets/www/quran.pdf)
-          echo "Optimized PDF bytes embedded in app: $SIZE"
-          test "$SIZE" -lt 250000000
-          pdfimages -f 1 -l 1 -list app/src/main/assets/www/quran.pdf | head -12
+          echo "No downsampling, Ghostscript rewrite, or image recompression is applied."
+          pdfimages -f 1 -l 3 -list app/src/main/assets/www/quran.pdf | head -40
           ls -lh app/src/main/assets/www/quran.pdf
-      - name: Build APK
-        run: gradle --no-daemon clean assembleDebug
-      - name: Verify APK, embedded Quran, alignment, and signature
+      - name: Restore the permanent Android release signing key
+        env:
+          KHATMA_SIGNING_PASSWORD: ${{ secrets.KHATMA_SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KHATMA_SIGNING_PASSWORD:-}" ]; then
+            echo "::error::Missing KHATMA_SIGNING_PASSWORD GitHub Actions secret."
+            exit 1
+          fi
+          test -s signing/khatma-release.jks.gpg
+          printf '%s' "$KHATMA_SIGNING_PASSWORD" | gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-fd 0 --output signing/khatma-release.jks --decrypt signing/khatma-release.jks.gpg
+          test -s signing/khatma-release.jks
+          echo "Restored the existing permanent release key."
+      - name: Build signed release APK
+        env:
+          KHATMA_SIGNING_PASSWORD: ${{ secrets.KHATMA_SIGNING_PASSWORD }}
+        run: gradle --no-daemon clean assembleRelease
+      - name: Verify APK, original Quran, alignment, and persistent signature
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
           set -euo pipefail
-          APK=app/build/outputs/apk/debug/app-debug.apk
+          APK=app/build/outputs/apk/release/app-release.apk
           test -s "$APK"
           unzip -t "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          SIGNATURE_INFO=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" 2>&1)
+          printf '%s\n' "$SIGNATURE_INFO"
+          CERT_SHA256=$(printf '%s\n' "$SIGNATURE_INFO" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}')
+          test "$CERT_SHA256" = "44691a5cf469b0406af9a6f486f015058bedc42e343268a00dd3887247f8556f"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/apk-badging.txt
           grep -q "com.khatma.quran" /tmp/apk-badging.txt
-          grep -q "versionCode='17'" /tmp/apk-badging.txt
-          grep -q "versionName='1.5.0-beta1'" /tmp/apk-badging.txt
+          grep -q "versionCode='28'" /tmp/apk-badging.txt
+          grep -q "versionName='1.6.0'" /tmp/apk-badging.txt
           unzip -p "$APK" assets/www/quran.pdf > /tmp/quran-from-apk.pdf
           test "$(head -c 4 /tmp/quran-from-apk.pdf)" = "%PDF"
           EMBEDDED_PAGES=$(pdfinfo /tmp/quran-from-apk.pdf | awk '/^Pages:/ {print $2}')
-          echo "Verified PDF pages inside final APK: $EMBEDDED_PAGES"
           test "$EMBEDDED_PAGES" = "610"
+          cmp app/src/main/assets/www/quran.pdf /tmp/quran-from-apk.pdf
+          echo "Verified exact original PDF bytes inside APK; pages: $EMBEDDED_PAGES"
           APK_SIZE=$(stat -c%s "$APK")
           echo "Final APK bytes: $APK_SIZE"
           test "$APK_SIZE" -gt 10000000
           mkdir -p dist
-          cp "$APK" dist/Khatma-Beta-1.5.0.apk
+          cp "$APK" dist/Khatma-1.6.0.apk
           cp USER-GUIDE.txt dist/USER-GUIDE.txt
-          (cd dist && sha256sum Khatma-Beta-1.5.0.apk > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+          (cd dist && sha256sum Khatma-1.6.0.apk > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
           {
             echo "App: Khatma Quran"
-            echo "Version: 1.5.0-beta1"
-            echo "Version code: 17"
+            echo "Version: 1.6.0"
+            echo "Version code: 28"
             echo "Package: com.khatma.quran"
-            echo "Embedded Warsh PDF pages: $EMBEDDED_PAGES"
+            echo "Embedded original Warsh PDF pages: $EMBEDDED_PAGES"
             echo "APK bytes: $APK_SIZE"
+            echo "Signing certificate SHA-256: $CERT_SHA256"
             echo "Commit: $GITHUB_SHA"
           } > dist/BUILD-INFO.txt
-          unzip -t dist/Khatma-Beta-1.5.0.apk
+          unzip -t dist/Khatma-1.6.0.apk
       - name: Upload verified APK and checksums
         uses: actions/upload-artifact@v4
         with:
-          name: Khatma-Beta-1.5.0-Verified-APK
+          name: Khatma-1.6.0-Verified-APK
           path: dist/
           retention-days: 14
       - name: Publish APK through EasySend (optional mirror)
         continue-on-error: true
         run: |
           set -euo pipefail
-          APK=dist/Khatma-Beta-1.5.0.apk
+          APK=dist/Khatma-1.6.0.apk
           APK_SIZE=$(stat -c%s "$APK")
-          test "$APK_SIZE" -lt 1000000000
           HTTP_CODE=$(curl --silent --show-error --connect-timeout 30 --max-time 1800 \
             -o /tmp/easysend-upload.json -w "%{http_code}" \
-            -F "files[]=@$APK;filename=Khatma-Beta-1.5.0.apk;type=application/vnd.android.package-archive" \
+            -F "files[]=@$APK;filename=Khatma-1.6.0.apk;type=application/vnd.android.package-archive" \
             "https://easysend.co/api/v1/upload")
           echo "EasySend upload HTTP status: $HTTP_CODE"
           test "$HTTP_CODE" = "201"
           python3 - <<'PY'
           import json, os
-          expected=os.path.getsize('dist/Khatma-Beta-1.5.0.apk')
+          expected=os.path.getsize('dist/Khatma-1.6.0.apk')
           with open('/tmp/easysend-upload.json') as f:
               data=json.load(f)
           if data.get('success') is not True:
               raise SystemExit('EasySend reported upload failure')
-          code=data.get('short_code')
           share_path=data.get('share_url')
           files=data.get('files') or []
-          match=next((x for x in files if x.get('name')=='Khatma-Beta-1.5.0.apk'), None)
-          if not code or not share_path or not match:
-              raise SystemExit('EasySend response did not include the expected APK share link')
-          if int(match.get('size', -1)) != expected:
-              raise SystemExit('Uploaded APK size does not match the built APK')
+          match=next((x for x in files if x.get('name')=='Khatma-1.6.0.apk'), None)
+          if not share_path or not match or int(match.get('size', -1)) != expected:
+              raise SystemExit('EasySend did not confirm the exact APK upload')
           url='https://easysend.co'+share_path
-          print('EasySend confirmed uploaded APK size:', expected)
+          print('Confirmed APK upload:', expected, 'bytes')
           print('Temporary APK share link:', url)
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as out:
-              out.write('## Direct APK download\\n\\n')
-              out.write('Version: 1.5.0-beta1\\n\\n')
-              out.write(f'File size: {expected} bytes\\n\\n')
-              out.write('Temporary EasySend link (expires after 3 days):\\n\\n')
-              out.write(url+'\\n')
+              out.write('## Direct APK download\n\n')
+              out.write(f'Version: 1.6.0\n\nFile size: {expected} bytes\n\n')
+              out.write('Temporary EasySend link (expires after 3 days):\n\n'+url+'\n')
           PY
       - name: Publish build summary
         run: |
           {
-            echo "## خَتْمَة — Beta 1"
+            echo "## خَتْمَة — 1.6.0"
             echo
-            echo "The APK, checksum, and build information are available in the workflow artifact."
+            echo "Signed APK and checksum are available in the workflow artifact."
             echo
+            echo "The original 610-page Quran PDF is embedded byte-for-byte without recompression."
             echo "Package: com.khatma.quran"
-            echo "Version: 1.5.0-beta1"
+            echo "Version code: 28"
             echo "Commit: $GITHUB_SHA"
           } >> "$GITHUB_STEP_SUMMARY"

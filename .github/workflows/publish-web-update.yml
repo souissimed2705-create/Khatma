@@ -1,0 +1,130 @@
+name: Publish Khatma incremental web update
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: khatma-web-update-channel
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect changed web files (seed full web bundle only once)
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          : > /tmp/khatma-update-files.txt
+          STATUS=$(curl --silent --show-error -o /dev/null -w "%{http_code}" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/app-updates-v1")
+          if [ "$STATUS" != "200" ]; then
+            echo "No update channel exists yet; publishing the initial web bundle."
+            printf '%s\n' "www/index.html" "www/pdf.mjs" "www/pdf.worker.mjs" > /tmp/khatma-update-files.txt
+          else
+            if [ -z "${BEFORE_SHA:-}" ] || [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ]; then
+              echo "No usable previous commit was supplied; publishing the complete web bundle."
+              printf '%s\n' "www/index.html" "www/pdf.mjs" "www/pdf.worker.mjs" > /tmp/khatma-update-files.txt
+            else
+              git diff --name-only "$BEFORE_SHA" "$GITHUB_SHA" > /tmp/khatma-changed-paths.txt
+              if grep -Fxq "app/src/main/assets/www/index.html" /tmp/khatma-changed-paths.txt; then
+                echo "www/index.html" >> /tmp/khatma-update-files.txt
+              fi
+              if grep -Fxq "package.json" /tmp/khatma-changed-paths.txt || grep -Fxq "package-lock.json" /tmp/khatma-changed-paths.txt; then
+                echo "www/pdf.mjs" >> /tmp/khatma-update-files.txt
+                echo "www/pdf.worker.mjs" >> /tmp/khatma-update-files.txt
+              fi
+            fi
+          fi
+          if [ ! -s /tmp/khatma-update-files.txt ]; then
+            echo "No browser-side files changed; no web bundle is needed."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            sort -u -o /tmp/khatma-update-files.txt /tmp/khatma-update-files.txt
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "Files to publish:"
+            cat /tmp/khatma-update-files.txt
+          fi
+      - name: Set up Node
+        if: steps.changes.outputs.changed == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install the exact PDF.js dependency
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          npm install --no-audit --no-fund
+          mkdir -p app/src/main/assets/www
+          cp node_modules/pdfjs-dist/build/pdf.mjs app/src/main/assets/www/pdf.mjs
+          cp node_modules/pdfjs-dist/build/pdf.worker.mjs app/src/main/assets/www/pdf.worker.mjs
+      - name: Build file-level delta and verified manifest
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          UPDATE_VERSION: ${{ github.run_number }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, zipfile
+          from pathlib import Path
+          root = Path("app/src/main/assets")
+          names = [line.strip() for line in Path("/tmp/khatma-update-files.txt").read_text().splitlines() if line.strip()]
+          allowed = {"www/index.html", "www/pdf.mjs", "www/pdf.worker.mjs"}
+          if not names or not set(names).issubset(allowed):
+              raise SystemExit("Invalid update file list")
+          archive = Path("dist/khatma-web-update.zip")
+          with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+              for name in names:
+                  source = root / name
+                  if not source.is_file():
+                      raise SystemExit(f"Missing update file: {source}")
+                  z.write(source, arcname=name)
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          manifest = {
+              "versionCode": int(os.environ["UPDATE_VERSION"]),
+              "minNativeVersionCode": 28,
+              "sha256": digest,
+              "zipSizeBytes": archive.stat().st_size,
+              "files": names,
+              "commit": os.environ["COMMIT_SHA"]
+          }
+          Path("dist/manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, separators=(",", ":")) + "\n")
+          print("Delta files:", ", ".join(names))
+          print("ZIP bytes:", archive.stat().st_size)
+          print("SHA-256:", digest)
+          print("Manifest:", json.dumps(manifest, ensure_ascii=False))
+          PY
+          unzip -l dist/khatma-web-update.zip
+          sha256sum dist/khatma-web-update.zip dist/manifest.json
+      - name: Publish the stable update channel
+        if: steps.changes.outputs.changed == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-updates-v1
+          target_commitish: main
+          name: Khatma incremental web updates
+          body: |
+            Stable update channel for the Khatma Android app.
+            The ZIP contains only browser-side files changed in this release.
+            The Quran PDF is deliberately excluded.
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          files: |
+            dist/khatma-web-update.zip
+            dist/manifest.json
