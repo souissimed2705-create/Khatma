@@ -35,11 +35,11 @@ jobs:
             "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/app-updates-v1")
           if [ "$STATUS" != "200" ]; then
             echo "No update channel exists yet; publishing the initial web bundle."
-            printf '%s\\n' "www/index.html" "www/pdf.mjs" "www/pdf.worker.mjs" > /tmp/khatma-update-files.txt
+            printf '%s\n' "www/index.html" "www/pdf.mjs" "www/pdf.worker.mjs" > /tmp/khatma-update-files.txt
           else
             if [ -z "${BEFORE_SHA:-}" ] || [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ]; then
               echo "No usable previous commit was supplied; publishing the complete web bundle."
-              printf '%s\\n' "www/index.html" "www/pdf.mjs" "www/pdf.worker.mjs" > /tmp/khatma-update-files.txt
+              printf '%s\n' "www/index.html" "www/pdf.mjs" "www/pdf.worker.mjs" > /tmp/khatma-update-files.txt
             else
               git diff --name-only "$BEFORE_SHA" "$GITHUB_SHA" > /tmp/khatma-changed-paths.txt
               if grep -Fxq "app/src/main/assets/www/index.html" /tmp/khatma-changed-paths.txt; then
@@ -103,7 +103,7 @@ jobs:
               "files": names,
               "commit": os.environ["COMMIT_SHA"]
           }
-          Path("dist/manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, separators=(",", ":")) + "\\n")
+          Path("dist/manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, separators=(",", ":")) + "\n")
           print("Delta files:", ", ".join(names))
           print("ZIP bytes:", archive.stat().st_size)
           print("SHA-256:", digest)
