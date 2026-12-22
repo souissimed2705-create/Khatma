@@ -4,6 +4,13 @@ on:
   workflow_dispatch:
   push:
     branches: [ main ]
+    paths:
+      - app/**
+      - package.json
+      - package-lock.json
+      - build.gradle
+      - settings.gradle
+      - gradle.properties
 
 concurrency:
   group: khatma-android-release
