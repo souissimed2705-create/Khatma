@@ -7,6 +7,7 @@ import android.os.Build;
 import android.util.Log;
 
 import org.json.JSONObject;
+import org.json.JSONArray;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -58,6 +59,14 @@ public final class IncrementalUpdateManager {
             int minimumNative = manifest.optInt("minNativeVersionCode", 1);
             long expectedSize = manifest.optLong("zipSizeBytes", -1);
             String expectedHash = manifest.getString("sha256").toLowerCase();
+            JSONArray fileList = manifest.getJSONArray("files");
+            Set<String> expectedFiles = new HashSet<String>();
+            for (int i = 0; i < fileList.length(); i++) {
+                String name = fileList.getString(i);
+                if (!ALLOWED.contains(name)) throw new IllegalArgumentException("Unsupported update file: " + name);
+                expectedFiles.add(name);
+            }
+            if (expectedFiles.isEmpty()) throw new IllegalArgumentException("Update contains no changed files.");
 
             if (minimumNative > appVersionCode(context)) {
                 Log.i(TAG, "Web update requires a newer app build.");
@@ -83,6 +92,10 @@ public final class IncrementalUpdateManager {
             staging = new File(root, ".staging-" + version);
             deleteRecursively(staging);
             if (!staging.mkdirs()) throw new IllegalStateException("Cannot create staging folder.");
+            if (active > 0) {
+                File previous = new File(root, String.valueOf(active));
+                if (previous.isDirectory()) copyDirectory(previous, staging);
+            }
 
             Set<String> extracted = new HashSet<String>();
             int total = 0;
@@ -92,7 +105,7 @@ public final class IncrementalUpdateManager {
                 while ((entry = zip.getNextEntry()) != null) {
                     String name = entry.getName();
                     if (entry.isDirectory()) continue;
-                    if (!ALLOWED.contains(name) || name.contains("..") || name.startsWith("/")) {
+                    if (!ALLOWED.contains(name) || !expectedFiles.contains(name) || name.contains("..") || name.startsWith("/")) {
                         throw new IllegalStateException("Unexpected file in update bundle: " + name);
                     }
                     File out = new File(staging, name.substring("www/".length()));
@@ -115,8 +128,12 @@ public final class IncrementalUpdateManager {
                 }
             }
 
-            if (!extracted.containsAll(ALLOWED)) {
-                throw new IllegalStateException("Update bundle is incomplete.");
+            if (!extracted.containsAll(expectedFiles)) {
+                throw new IllegalStateException("Update bundle is missing one or more declared files.");
+            }
+            for (String required : ALLOWED) {
+                File requiredFile = new File(staging, required.substring("www/".length()));
+                if (!requiredFile.isFile()) throw new IllegalStateException("The active web bundle is incomplete: " + required);
             }
 
             File target = new File(root, String.valueOf(version));
@@ -221,6 +238,27 @@ public final class IncrementalUpdateManager {
         StringBuilder result = new StringBuilder();
         for (byte value : digest.digest()) result.append(String.format("%02x", value & 0xff));
         return result.toString();
+    }
+
+
+    private static void copyDirectory(File source, File destination) throws Exception {
+        if (!destination.exists() && !destination.mkdirs()) throw new IllegalStateException("Cannot create copied update folder.");
+        File[] children = source.listFiles();
+        if (children == null) return;
+        byte[] buffer = new byte[16 * 1024];
+        for (File child : children) {
+            File target = new File(destination, child.getName());
+            if (child.isDirectory()) {
+                copyDirectory(child, target);
+            } else {
+                try (InputStream input = new FileInputStream(child);
+                     FileOutputStream output = new FileOutputStream(target)) {
+                    int n;
+                    while ((n = input.read(buffer)) != -1) output.write(buffer, 0, n);
+                    output.getFD().sync();
+                }
+            }
+        }
     }
 
     private static void pruneOldVersions(File root, int active) {
