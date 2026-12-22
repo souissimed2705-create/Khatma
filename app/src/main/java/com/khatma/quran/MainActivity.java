@@ -9,6 +9,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
+import android.webkit.WebResourceResponse;
 import android.webkit.JavascriptInterface;
 import android.app.AlarmManager;
 import android.content.SharedPreferences;
@@ -17,7 +18,12 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
+
 import androidx.webkit.WebViewAssetLoader;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
 
 public class MainActivity extends Activity {
     private WebView webView;
@@ -83,6 +89,17 @@ public class MainActivity extends Activity {
         );
     }
 
+    private void showLoading() {
+        android.widget.TextView message = new android.widget.TextView(this);
+        message.setText("خَتْمَة\n\nجارٍ التحقق من التحديثات...");
+        message.setTextColor(Color.rgb(238, 218, 177));
+        message.setTextSize(21);
+        message.setGravity(Gravity.CENTER);
+        message.setPadding(30, 30, 30, 30);
+        message.setBackgroundColor(Color.rgb(18, 16, 13));
+        setContentView(message);
+    }
+
     private void showError(Throwable t) {
         android.widget.TextView message = new android.widget.TextView(this);
         message.setText("تعذّر تشغيل خَتْمَة\n\n" + t.getClass().getSimpleName() + "\n" + String.valueOf(t.getMessage()));
@@ -94,9 +111,7 @@ public class MainActivity extends Activity {
         setContentView(message);
     }
 
-    @Override
-    public void onCreate(Bundle state) {
-        super.onCreate(state);
+    private void startWebApp() {
         try {
             hideBars();
             assetLoader = new WebViewAssetLoader.Builder()
@@ -121,7 +136,23 @@ public class MainActivity extends Activity {
             webView.setWebViewClient(new WebViewClient() {
                 @Override
                 public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, android.webkit.WebResourceRequest request) {
-                    return assetLoader.shouldInterceptRequest(request.getUrl());
+                    Uri uri = request.getUrl();
+                    String path = uri.getPath();
+                    final String prefix = "/assets/";
+                    if (path != null && path.startsWith(prefix)) {
+                        String relative = path.substring(prefix.length());
+                        File updated = IncrementalUpdateManager.findUpdatedAsset(MainActivity.this, relative);
+                        if (updated != null) {
+                            try {
+                                return new WebResourceResponse(
+                                    IncrementalUpdateManager.mimeType(relative),
+                                    "UTF-8",
+                                    new FileInputStream(updated)
+                                );
+                            } catch (IOException ignored) { }
+                        }
+                    }
+                    return assetLoader.shouldInterceptRequest(uri);
                 }
             });
             webView.setWebChromeClient(new WebChromeClient());
@@ -131,6 +162,19 @@ public class MainActivity extends Activity {
         } catch (Throwable t) {
             showError(t);
         }
+    }
+
+    @Override
+    public void onCreate(Bundle state) {
+        super.onCreate(state);
+        hideBars();
+        showLoading();
+        // Updates are optional: when offline or when a server is unavailable, the last
+        // installed web bundle (or the assets bundled in this APK) still opens normally.
+        new Thread(() -> {
+            IncrementalUpdateManager.checkAndInstall(getApplicationContext());
+            runOnUiThread(this::startWebApp);
+        }, "Khatma-Web-Update").start();
     }
 
     @Override
