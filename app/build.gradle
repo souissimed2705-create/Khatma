@@ -10,8 +10,26 @@ android {
         applicationId 'com.khatma.quran'
         minSdk 23
         targetSdk 35
-        versionCode 17
-        versionName '1.5.0-beta1'
+        versionCode 28
+        versionName '1.6.0'
+    }
+
+    signingConfigs {
+        release {
+            // Reuse the established permanent key so Android can install this as an update.
+            storeFile file('../signing/khatma-release.jks')
+            storeType 'JKS'
+            storePassword System.getenv('KHATMA_SIGNING_PASSWORD') ?: ''
+            keyAlias 'khatma-release'
+            keyPassword System.getenv('KHATMA_SIGNING_PASSWORD') ?: ''
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
     }
 
     sourceSets {
