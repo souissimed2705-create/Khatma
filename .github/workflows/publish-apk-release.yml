@@ -1,0 +1,47 @@
+name: Publish verified Khatma 1.6.0 APK
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - .github/workflows/publish-apk-release.yml
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the already verified APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Khatma-1.6.0-Verified-APK
+          repository: ${{ github.repository }}
+          run-id: 51070972295
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Verify the downloaded artifact
+        run: |
+          set -euo pipefail
+          test -s dist/Khatma-1.6.0.apk
+          test -s dist/SHA256SUMS.txt
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+          ls -lh dist/Khatma-1.6.0.apk
+      - name: Publish permanent APK release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="apk-v1.6.0"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/Khatma-1.6.0.apk dist/SHA256SUMS.txt dist/BUILD-INFO.txt --clobber
+          else
+            gh release create "$TAG" \
+              dist/Khatma-1.6.0.apk dist/SHA256SUMS.txt dist/BUILD-INFO.txt \
+              --title "خَتْمَة 1.6.0 — تحديثات جزئية" \
+              --notes "تحديث تأسيسي لتطبيق خَتْمَة. يتضمن المصحف الأصلي برواية ورش دون خفض دقته، ويضيف نظام تنزيل التعديلات البرمجية الجزئية. ثبّت الملف كتحديث فوق النسخة الحالية ولا تحذف التطبيق القديم."
+          fi
+          echo "APK URL: https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/Khatma-1.6.0.apk" >> "$GITHUB_STEP_SUMMARY"
