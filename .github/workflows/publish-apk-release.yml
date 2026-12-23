@@ -1,11 +1,10 @@
-name: Publish verified Khatma 1.6.1 full APK
+name: Publish verified Khatma 1.6.2 full APK
 
 on:
-  push:
-    branches: [ main ]
-    paths:
-      - .github/workflows/publish-apk-release.yml
-  workflow_dispatch:
+  workflow_run:
+    workflows: ["Build Khatma 1.6.2 APK"]
+    types: [completed]
+    branches: [main]
 
 permissions:
   actions: read
@@ -13,6 +12,7 @@ permissions:
 
 jobs:
   publish:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -20,30 +20,30 @@ jobs:
       - name: Download the already verified full APK artifact
         uses: actions/download-artifact@v4
         with:
-          name: Khatma-1.6.1-Verified-APK
+          name: Khatma-1.6.2-Verified-APK
           repository: ${{ github.repository }}
-          run-id: 51312817698
+          run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
           path: dist
       - name: Verify the downloaded artifact
         run: |
           set -euo pipefail
-          test -s dist/Khatma-1.6.1.apk
+          test -s dist/Khatma-1.6.2.apk
           test -s dist/SHA256SUMS.txt
           (cd dist && sha256sum -c SHA256SUMS.txt)
-          ls -lh dist/Khatma-1.6.1.apk
+          ls -lh dist/Khatma-1.6.2.apk
       - name: Publish permanent full APK release asset
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          TAG="apk-v1.6.1"
+          TAG="apk-v1.6.2"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/Khatma-1.6.1.apk dist/SHA256SUMS.txt dist/BUILD-INFO.txt --clobber
+            gh release upload "$TAG" dist/Khatma-1.6.2.apk dist/SHA256SUMS.txt dist/BUILD-INFO.txt --clobber
           else
             gh release create "$TAG" \
-              dist/Khatma-1.6.1.apk dist/SHA256SUMS.txt dist/BUILD-INFO.txt \
-              --title "خَتْمَة 1.6.1 — التطبيق الكامل" \
+              dist/Khatma-1.6.2.apk dist/SHA256SUMS.txt dist/BUILD-INFO.txt \
+              --title "خَتْمَة 1.6.2 — التطبيق الكامل" \
               --notes "نسخة APK كاملة لتطبيق خَتْمَة، تتضمن مصحف ورش المضمّن ومحرك التحديثات الجزئية. موقعة بمفتاح التطبيق الدائم ومتوافقة كتحديث فوق النسخة السابقة مع الاحتفاظ ببيانات القراءة. رابط التحميل دائم من GitHub Releases."
           fi
-          echo "APK URL: https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/Khatma-1.6.1.apk" >> "$GITHUB_STEP_SUMMARY"
+          echo "APK URL: https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/Khatma-1.6.2.apk" >> "$GITHUB_STEP_SUMMARY"
