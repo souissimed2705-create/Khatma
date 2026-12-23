@@ -1,17 +1,15 @@
 package com.khatma.quran;
 
+import android.net.Uri;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
-import android.media.AudioManager;
-import android.media.Ringtone;
-import android.media.RingtoneManager;
-import android.net.Uri;
+import android.media.AudioAttributes;
+import android.media.MediaPlayer;
 import android.os.Build;
-import android.os.Handler;
 import android.os.IBinder;
 import androidx.core.app.NotificationCompat;
 import java.text.SimpleDateFormat;
@@ -20,16 +18,9 @@ import java.util.Date;
 import java.util.Locale;
 
 public class AlarmService extends Service {
-    private static final String CHANNEL = "khatma_daily_wird";
+    private static final String CHANNEL = "khatma_daily_wird_v3";
     private static final int NOTIFICATION_ID = 4108;
-    private Ringtone ringtone;
-    private final Handler handler = new Handler();
-    private final Runnable repeatSound = new Runnable() {
-        @Override public void run() {
-            if (ringtone != null && !ringtone.isPlaying()) ringtone.play();
-            handler.postDelayed(this, 10000);
-        }
-    };
+    private MediaPlayer melody;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -45,7 +36,7 @@ public class AlarmService extends Service {
         String startDate = intent == null ? "" : intent.getStringExtra("startDate");
         String pages = todayPages(days, startDate);
         startForeground(NOTIFICATION_ID, buildNotification(pages));
-        startAlarmTone();
+        startQuranAlarmAudio();
         return START_STICKY;
     }
 
@@ -84,18 +75,30 @@ public class AlarmService extends Service {
     }
 
     private Notification buildNotification(String pages) {
-        Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
-        PendingIntent openPending = PendingIntent.getActivity(this, 4110, open,
+        Intent launch = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        if (launch == null) launch = new Intent(this, MainActivity.class);
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent openPending = PendingIntent.getActivity(this, 4110, launch,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+        Intent full = new Intent(this, AlarmActivity.class);
+        full.putExtra("wird_pages", pages);
+        full.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent fullPending = PendingIntent.getActivity(this, 4112, full,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
         Intent stop = new Intent(this, StopAlarmReceiver.class);
         PendingIntent stopPending = PendingIntent.getBroadcast(this, 4111, stop,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
         return new NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("حان وقت وردك من القرآن الكريم")
             .setContentText(pages + " • " + todayDates())
-            .setStyle(new NotificationCompat.BigTextStyle().bigText(pages + "\\n" + todayDates() + " — اضغط إيقاف التنبيه لإسكات الصوت."))
-            .setContentIntent(openPending)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(pages + "\n" + todayDates()))
+            .setContentIntent(fullPending)
+            .setFullScreenIntent(fullPending, true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setOngoing(true)
@@ -116,25 +119,42 @@ public class AlarmService extends Service {
         }
     }
 
-    private void startAlarmTone() {
+    // Play the embedded Quran reminder at the maximum clean digital output level.
+    private void startQuranAlarmAudio() {
+        if (melody != null) return;
         try {
-            Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-            if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
-            ringtone = RingtoneManager.getRingtone(getApplicationContext(), uri);
-            if (ringtone != null) {
-                ringtone.setStreamType(AudioManager.STREAM_ALARM);
-                if (Build.VERSION.SDK_INT >= 28) ringtone.setLooping(true);
-                ringtone.play();
-                if (Build.VERSION.SDK_INT < 28) handler.postDelayed(repeatSound, 10000);
+            AudioAttributes attributes = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build();
+            Uri audioUri = Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.ya_hamel_al_quran);
+            melody = new MediaPlayer();
+            melody.setAudioAttributes(attributes);
+            melody.setDataSource(this, audioUri);
+            melody.setLooping(true);
+            melody.setVolume(1.0f, 1.0f);
+            melody.setOnPreparedListener(player -> {
+                try { player.start(); } catch (Exception ignored) { }
+            });
+            melody.setOnErrorListener((player, what, extra) -> {
+                try { player.release(); } catch (Exception ignored) { }
+                melody = null;
+                return true;
+            });
+            melody.prepareAsync();
+        } catch (Exception ignored) {
+            if (melody != null) {
+                try { melody.release(); } catch (Exception ignoredAgain) { }
+                melody = null;
             }
-        } catch (Exception ignored) { }
+        }
     }
 
     @Override public void onDestroy() {
-        handler.removeCallbacksAndMessages(null);
-        if (ringtone != null) {
-            try { ringtone.stop(); } catch (Exception ignored) { }
-            ringtone = null;
+        if (melody != null) {
+            try { if (melody.isPlaying()) melody.stop(); } catch (Exception ignored) { }
+            try { melody.release(); } catch (Exception ignored) { }
+            melody = null;
         }
         stopForeground(true);
         super.onDestroy();
