@@ -65,7 +65,8 @@ jobs:
           digest = hashlib.sha256(archive.read_bytes()).hexdigest()
           manifest = {
               "versionCode": int(os.environ["UPDATE_VERSION"]),
-              "minNativeVersionCode": 28,
+              "minNativeVersionCode": 35,
+              "launcherIconAlias": "page8",
               "sha256": digest,
               "zipSizeBytes": archive.stat().st_size,
               "files": names,
