@@ -73,12 +73,48 @@ const surahs=['الفاتحة','البقرة','آل عمران','النساء','
 function norm(s){return (s||'').normalize('NFKD').replace(/[\u064B-\u065F\u0670ـ]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/\s+/g,' ').trim();}
 async function loadPdf(){try{pdf=await pdfjsLib.getDocument({url:'./quran.pdf',disableRange:true,disableStream:true}).promise;$('status').textContent='تهيئة صفحات القراءة للاستخدام السريع...';$('lastRead').textContent='آخر موضع محفوظ: الصفحة '+(current-6);$('progressText').textContent='آخر صفحة محفوظة: '+(current-6)+' من '+(pdf.numPages-6);await warmPage(current);warmPage(current+1);$('status').textContent='المصحف جاهز دون إنترنت — '+(pdf.numPages-6)+' صفحة قرآنية.';}catch(e){$('status').textContent='تعذر فتح ملف المصحف: '+e.message;}}
 function trimCache(keep){if(pageCache.size<=4)return;const entries=[...pageCache.entries()].filter(([k])=>k!==keep).sort((a,b)=>a[1].used-b[1].used);while(pageCache.size>4&&entries.length){const [key]=entries.shift();const item=pageCache.get(key);if(item){item.canvas.width=1;item.canvas.height=1;}pageCache.delete(key);}}
-async function warmPage(n){if(!pdf||n<7||n>pdf.numPages)return Promise.resolve();if(pageCache.has(n)){pageCache.get(n).used=++cacheClock;return Promise.resolve();}if(pageJobs.has(n))return pageJobs.get(n);const job=(async()=>{const page=await pdf.getPage(n);const area=$('pageArea'),base=page.getViewport({scale:1});const areaWidth=area.clientWidth||window.innerWidth,areaHeight=area.clientHeight||window.innerHeight;const fit=Math.max(areaWidth/base.width,areaHeight/base.height);const dpr=Math.min(3.25,Math.max(2.2,window.devicePixelRatio||1));const viewport=page.getViewport({scale:fit*dpr});const canvas=document.createElement('canvas');canvas.width=Math.round(viewport.width);canvas.height=Math.round(viewport.height);const ctx=canvas.getContext('2d',{alpha:false});ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);await page.render({canvasContext:ctx,viewport,background:'rgb(255,255,255)'}).promise;pageCache.set(n,{canvas,width:Math.round(base.width*fit),height:Math.round(base.height*fit),used:++cacheClock});trimCache(n);return true;})().catch(e=>{console.warn('Page cache error',n,e);return false;}).finally(()=>pageJobs.delete(n));pageJobs.set(n,job);return job;}
+async function warmPage(n){if(!pdf||n<7||n>pdf.numPages)return Promise.resolve();if(pageCache.has(n)){pageCache.get(n).used=++cacheClock;return Promise.resolve();}if(pageJobs.has(n))return pageJobs.get(n);const job=(async()=>{const page=await pdf.getPage(n);const area=$('pageArea'),base=page.getViewport({scale:1});const areaWidth=area.clientWidth||window.innerWidth,areaHeight=area.clientHeight||window.innerHeight;const fit=Math.max(areaWidth/base.width,areaHeight/base.height);const dpr=Math.min(3.25,Math.max(2.2,window.devicePixelRatio||1));const viewport=page.getViewport({scale:fit*dpr});const canvas=document.createElement('canvas');canvas.width=Math.round(viewport.width);canvas.height=Math.round(viewport.height);const ctx=canvas.getContext('2d',{alpha:false});ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);await page.render({canvasContext:ctx,viewport,background:'rgb(255,255,255)'}).promise;applyTajweedPalette(canvas,n);pageCache.set(n,{canvas,width:Math.round(base.width*fit),height:Math.round(base.height*fit),used:++cacheClock});trimCache(n);return true;})().catch(e=>{console.warn('Page cache error',n,e);return false;}).finally(()=>pageJobs.delete(n));pageJobs.set(n,job);return job;}
 function clearPageCache(){for(const item of pageCache.values()){item.canvas.width=1;item.canvas.height=1;}pageCache.clear();pageJobs.clear();}
 function openReader(){if(!pdf){$('status').textContent='المصحف ما زال قيد التحميل.';return;}current=Math.max(7,Math.min(pdf.numPages,(Number(featureState.savedProgress)||0)+6));$('home').style.display='none';$('reader').classList.add('active','chrome-hidden');clearPageCache();showPage(current,false);scheduleNeighbors();}
 function closeReader(){$('reader').classList.remove('active','chrome-hidden');$('home').style.display='block';updateFeaturesUI();}
 function toggleBars(){$('reader').classList.toggle('chrome-hidden')}
 function resizeCanvas(canvas,page){const area=$('pageArea'),base=page.getViewport({scale:1});const w=area.clientWidth||window.innerWidth,h=area.clientHeight||window.innerHeight;const fit=Math.max(w/base.width,h/base.height);const dpr=Math.min(3,Math.max(2,window.devicePixelRatio||1));const viewport=page.getViewport({scale:fit*dpr});canvas.width=Math.round(viewport.width);canvas.height=Math.round(viewport.height);canvas.style.width=Math.round(base.width*fit)+'px';canvas.style.height=Math.round(base.height*fit)+'px';return viewport;}
+function applyTajweedPalette(canvas,pageNo){
+ if(pageNo<7)return;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});
+ const w=canvas.width,h=canvas.height;if(!w||!h)return;
+ const image=ctx.getImageData(0,0,w,h),d=image.data;
+ const first=pageNo===7;
+ const left=first?0.1825:0.0222,right=first?0.8175:0.9778,top=first?0.223:0.0441,bottom=first?0.762:0.9072;
+ const x0=Math.floor(w*left),x1=Math.ceil(w*right),y0=Math.floor(h*top),y1=Math.ceil(h*bottom);
+ const marks=first?[[.3587,.3681],[.6143,.4412],[.2444,.4417],[.2444,.5106],[.3619,.5868],[.4611,.6584],[.3294,.7315]]:[];
+ const radius=40*(w/1260),r2=radius*radius;
+ for(let y=y0;y<y1;y++){
+  const yn=y/h,row=y*w*4;
+  for(let x=x0;x<x1;x++){
+   if(first){let skip=false;for(let k=0;k<marks.length;k++){const dx=x-marks[k][0]*w,dy=y-marks[k][1]*h;if(dx*dx+dy*dy<r2){skip=true;break;}}if(skip)continue;}
+   const i=row+x*4,rr=d[i]/255,gg=d[i+1]/255,bb=d[i+2]/255;
+   const mx=Math.max(rr,gg,bb),mn=Math.min(rr,gg,bb),delta=mx-mn;
+   if(delta<0.012||mx<0.06)continue;
+   const sat=delta/mx;if(sat<0.055)continue;
+   let hue=0;
+   if(mx===rr)hue=((gg-bb)/delta+(gg<bb?6:0))/6;
+   else if(mx===gg)hue=((bb-rr)/delta+2)/6;
+   else hue=((rr-gg)/delta+4)/6;
+   let nh,ns,nv;
+   if((hue>0.015&&hue<0.18)||hue>0.88){nh=0.985;ns=0.62;nv=0.98;}
+   else if(hue>0.20&&hue<0.50){nh=0.995;ns=0.95;nv=0.88;}
+   else if(hue>0.50&&hue<0.68){if(mx>0.70){nh=0.995;ns=0.95;nv=0.88;}else{nh=0.99;ns=0.98;nv=0.55;}}
+   else continue;
+   const c=nv*ns,hh=nh*6,xx=c*(1-Math.abs(hh%2-1)),mm=nv-c;
+   let r=0,g=0,b=0;
+   if(hh<1){r=c;g=xx;}else if(hh<2){r=xx;g=c;}else if(hh<3){g=c;b=xx;}else if(hh<4){g=xx;b=c;}else if(hh<5){r=xx;b=c;}else{r=c;b=xx;}
+   d[i]=(r+mm)*255;d[i+1]=(g+mm)*255;d[i+2]=(b+mm)*255;
+  }
+ }
+ ctx.putImageData(image,0,0);
+}
+
 async function paint(n,canvas){if(!pageCache.has(n))await warmPage(n);const cached=pageCache.get(n);if(!cached)throw new Error('تعذر تجهيز الصفحة');canvas.width=cached.canvas.width;canvas.height=cached.canvas.height;canvas.style.width=cached.width+'px';canvas.style.height=cached.height+'px';const ctx=canvas.getContext('2d',{alpha:false});ctx.drawImage(cached.canvas,0,0);cached.used=++cacheClock;}
 let renderSequence=0;
 async function showPage(n,animate=true){
