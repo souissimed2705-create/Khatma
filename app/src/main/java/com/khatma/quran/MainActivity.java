@@ -168,12 +168,11 @@ public class MainActivity extends Activity {
     public void onCreate(Bundle state) {
         super.onCreate(state);
         hideBars();
-        showLoading();
-        // Updates are optional: when offline or when a server is unavailable, the last
-        // installed web bundle (or the assets bundled in this APK) still opens normally.
+        // Open the installed app immediately. Check for optional updates silently in
+        // the background; any downloaded bundle is used the next time the app starts.
+        startWebApp();
         new Thread(() -> {
             IncrementalUpdateManager.checkAndInstall(getApplicationContext());
-            runOnUiThread(this::startWebApp);
         }, "Khatma-Web-Update").start();
     }
 
