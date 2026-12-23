@@ -9,8 +9,8 @@
     <application
         android:allowBackup="true"
         android:label="خَتْمَة القرآن الكريم"
-        android:icon="@drawable/quran_page_icon"
-        android:roundIcon="@drawable/quran_page_icon"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false"
         android:hardwareAccelerated="true">
