@@ -48,16 +48,8 @@ jobs:
                 output/mushaf-warsh-tajwid.pdf "output/samples/page-$PAGE"
             fi
           done
-          python3 - <<'PY'
-          from PIL import Image
-          from pathlib import Path
-          report=[]
-          for p in sorted(Path("output/samples").glob("*.png")):
-              im=Image.open(p)
-              report.append(f"{p.name}: {im.width}x{im.height}, {im.mode}")
-          Path("output/SAMPLE-IMAGE-INFO.txt").write_text("\n".join(report)+"\n", encoding="utf-8")
-          print("\n".join(report))
-          PY
+          file output/samples/*.png | tee output/SAMPLE-IMAGE-INFO.txt
+          ls -lh output/samples/
       - name: Upload original PDF and sample inspection
         uses: actions/upload-artifact@v4
         with:
