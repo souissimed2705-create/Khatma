@@ -8,6 +8,8 @@ on:
       - app/src/main/java/**
       - app/src/main/res/**
       - app/src/main/AndroidManifest.xml
+      - app/src/main/assets/www/**
+      - .github/workflows/beta-build.yml
       - app/build.gradle
       - build.gradle
       - settings.gradle
@@ -62,13 +64,13 @@ jobs:
           Path("/tmp/khatma-reader.mjs").write_text(match.group(1), encoding="utf-8")
           PY
           node --check /tmp/khatma-reader.mjs
-      - name: Download original high-resolution Warsh Tajweed Quran
+      - name: Download the user's original Warsh Tajweed Mushaf from Dropbox
         run: |
           mkdir -p app/src/main/assets/www
           curl --fail --location --retry 3 --retry-all-errors --retry-delay 3 \
             --connect-timeout 30 --max-time 900 \
             --output app/src/main/assets/www/quran.pdf \
-            "https://archive.org/download/Warsh_Azraq/w_320.pdf"
+            "https://www.dropbox.com/scl/fi/m4ioa8nudpsd8nbie13y0/mushaf-warsh-tajwid.pdf?rlkey=0n11oe0hecfc02bl9boh5mwzr&dl=1"
           test "$(head -c 4 app/src/main/assets/www/quran.pdf)" = "%PDF"
           SIZE=$(stat -c%s app/src/main/assets/www/quran.pdf)
           echo "Original Quran PDF bytes: $SIZE"
@@ -77,7 +79,7 @@ jobs:
           PAGES=$(pdfinfo app/src/main/assets/www/quran.pdf | awk '/^Pages:/ {print $2}')
           echo "Verified original PDF pages: $PAGES"
           test "$PAGES" = "610"
-          echo "No downsampling, Ghostscript rewrite, or image recompression is applied."
+          echo "The user's original PDF is embedded byte-for-byte; no downsampling or recompression is applied."
           pdfimages -f 1 -l 3 -list app/src/main/assets/www/quran.pdf | head -40
           ls -lh app/src/main/assets/www/quran.pdf
       - name: Restore the permanent Android release signing key
