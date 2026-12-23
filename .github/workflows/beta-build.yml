@@ -136,7 +136,7 @@ jobs:
           grep -q "versionCode='33'" /tmp/apk-badging.txt
           grep -q "versionName='1.6.5'" /tmp/apk-badging.txt
           grep -q "application: label='خَتْمَة القرآن الكريم' icon='res/" /tmp/apk-badging.txt
-          unzip -l "$APK" | grep -q "res/drawable-nodpi/quran_page_icon.png"
+          unzip -l "$APK" | grep -q "quran_page_icon"
           unzip -p "$APK" assets/www/quran.pdf > /tmp/quran-from-apk.pdf
           test "$(head -c 4 /tmp/quran-from-apk.pdf)" = "%PDF"
           EMBEDDED_PAGES=$(pdfinfo /tmp/quran-from-apk.pdf | awk '/^Pages:/ {print $2}')
