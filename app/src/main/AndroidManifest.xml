@@ -24,7 +24,7 @@
             android:enabled="true"
             android:exported="true"
             android:icon="@drawable/quran_page_icon"
-            android:roundIcon="@drawable/quran_page_icon">
+>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -36,7 +36,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@drawable/quran_page_icon_alt"
-            android:roundIcon="@drawable/quran_page_icon_alt">
+>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
