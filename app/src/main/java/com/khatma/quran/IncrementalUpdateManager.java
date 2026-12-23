@@ -1,6 +1,8 @@
 package com.khatma.quran;
 
 import android.content.Context;
+import android.content.ComponentName;
+import android.content.pm.PackageManager;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
@@ -74,6 +76,7 @@ public final class IncrementalUpdateManager {
             }
 
             SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            applyLauncherIcon(context, manifest.optString("launcherIconAlias", "page7"));
             int active = prefs.getInt(ACTIVE_VERSION, 0);
             if (version <= active || version < 1) return false;
             if (expectedHash.length() != 64) throw new IllegalArgumentException("Invalid update checksum.");
@@ -151,6 +154,25 @@ public final class IncrementalUpdateManager {
             if (bundle != null && bundle.exists()) bundle.delete();
             if (staging != null && staging.exists()) deleteRecursively(staging);
         }
+    }
+
+    private static void applyLauncherIcon(Context context, String alias) {
+        if (!"page7".equals(alias) && !"page8".equals(alias)) {
+            Log.w(TAG, "Ignoring unknown launcher icon alias.");
+            return;
+        }
+        PackageManager pm = context.getPackageManager();
+        ComponentName page7 = new ComponentName(context, context.getPackageName() + ".LauncherIconPage7");
+        ComponentName page8 = new ComponentName(context, context.getPackageName() + ".LauncherIconPage8");
+        int flags = PackageManager.DONT_KILL_APP;
+        if ("page8".equals(alias)) {
+            pm.setComponentEnabledSetting(page7, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, flags);
+            pm.setComponentEnabledSetting(page8, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, flags);
+        } else {
+            pm.setComponentEnabledSetting(page8, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, flags);
+            pm.setComponentEnabledSetting(page7, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, flags);
+        }
+        Log.i(TAG, "Launcher icon selected: " + alias);
     }
 
     public static File findUpdatedAsset(Context context, String relativePath) {
