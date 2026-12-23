@@ -36,6 +36,8 @@ public final class IncrementalUpdateManager {
         "https://github.com/souissimed2705-create/Khatma/releases/download/app-updates-v1/manifest.json";
     private static final String BUNDLE_URL =
         "https://github.com/souissimed2705-create/Khatma/releases/download/app-updates-v1/khatma-web-update.zip";
+    private static final String ICON_MANIFEST_URL =
+        "https://github.com/souissimed2705-create/Khatma/releases/download/app-updates-v1/launcher-icon.json";
     private static final String PREFS = "khatma_web_updates";
     private static final String ACTIVE_VERSION = "active_version";
     private static final int MAX_MANIFEST_BYTES = 64 * 1024;
@@ -53,6 +55,7 @@ public final class IncrementalUpdateManager {
     private IncrementalUpdateManager() {}
 
     public static boolean checkAndInstall(Context context) {
+        checkAndApplyLauncherIcon(context);
         File bundle = null;
         File staging = null;
         try {
@@ -76,7 +79,6 @@ public final class IncrementalUpdateManager {
             }
 
             SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-            applyLauncherIcon(context, manifest.optString("launcherIconAlias", "page7"));
             int active = prefs.getInt(ACTIVE_VERSION, 0);
             if (version <= active || version < 1) return false;
             if (expectedHash.length() != 64) throw new IllegalArgumentException("Invalid update checksum.");
@@ -153,6 +155,21 @@ public final class IncrementalUpdateManager {
         } finally {
             if (bundle != null && bundle.exists()) bundle.delete();
             if (staging != null && staging.exists()) deleteRecursively(staging);
+        }
+    }
+
+    private static void checkAndApplyLauncherIcon(Context context) {
+        try {
+            JSONObject iconManifest = new JSONObject(readUrl(ICON_MANIFEST_URL, 8 * 1024));
+            int version = iconManifest.getInt("versionCode");
+            if (iconManifest.optInt("minNativeVersionCode", 1) > appVersionCode(context)) return;
+            SharedPreferences prefs = context.getSharedPreferences("khatma_launcher_icon", Context.MODE_PRIVATE);
+            if (version <= prefs.getInt("version", 0)) return;
+            String alias = iconManifest.getString("alias");
+            applyLauncherIcon(context, alias);
+            prefs.edit().putInt("version", version).apply();
+        } catch (Exception error) {
+            Log.i(TAG, "No launcher icon update available; keeping the current icon.", error);
         }
     }
 
