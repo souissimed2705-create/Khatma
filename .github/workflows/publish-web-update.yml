@@ -65,14 +65,21 @@ jobs:
           digest = hashlib.sha256(archive.read_bytes()).hexdigest()
           manifest = {
               "versionCode": int(os.environ["UPDATE_VERSION"]),
-              "minNativeVersionCode": 35,
-              "launcherIconAlias": "page8",
+              "minNativeVersionCode": 28,
               "sha256": digest,
               "zipSizeBytes": archive.stat().st_size,
               "files": names,
               "commit": os.environ["COMMIT_SHA"]
           }
           Path("dist/manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, separators=(",", ":")) + "\n")
+          icon_manifest = {
+              "versionCode": int(os.environ["UPDATE_VERSION"]),
+              "minNativeVersionCode": 35,
+              "alias": "page8",
+              "commit": os.environ["COMMIT_SHA"]
+          }
+          Path("dist/launcher-icon.json").write_text(json.dumps(icon_manifest, ensure_ascii=False, separators=(",", ":")) + "\n")
+          print("Launcher icon manifest:", json.dumps(icon_manifest, ensure_ascii=False))
           print("Delta files:", ", ".join(names))
           print("ZIP bytes:", archive.stat().st_size)
           print("SHA-256:", digest)
@@ -97,3 +104,4 @@ jobs:
           files: |
             dist/khatma-web-update.zip
             dist/manifest.json
+            dist/launcher-icon.json
