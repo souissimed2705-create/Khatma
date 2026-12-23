@@ -1,0 +1,60 @@
+name: Inspect New Warsh Tajweed Mushaf
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - .github/workflows/inspect-new-warsh-mushaf.yml
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install PDF tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils qpdf
+      - name: Download the user's Warsh Tajweed PDF from Dropbox
+        run: |
+          set -euo pipefail
+          mkdir -p output
+          curl --fail --location --retry 4 --retry-all-errors --retry-delay 5 \
+            --connect-timeout 30 --max-time 1800 \
+            --output output/mushaf-warsh-tajwid.pdf \
+            'https://www.dropbox.com/scl/fi/m4ioa8nudpsd8nbie13y0/mushaf-warsh-tajwid.pdf?rlkey=0n11oe0hecfc02bl9boh5mwzr&dl=1'
+          test "$(head -c 4 output/mushaf-warsh-tajwid.pdf)" = "%PDF"
+          echo "Bytes: $(stat -c%s output/mushaf-warsh-tajwid.pdf)"
+          pdfinfo output/mushaf-warsh-tajwid.pdf | tee output/PDF-INFO.txt
+          qpdf --check output/mushaf-warsh-tajwid.pdf | tee output/PDF-CHECK.txt
+          sha256sum output/mushaf-warsh-tajwid.pdf | tee output/SHA256SUM.txt
+          pdfimages -f 1 -l 5 -list output/mushaf-warsh-tajwid.pdf | tee output/IMAGE-INFO.txt
+      - name: Render representative pages at high resolution
+        run: |
+          set -euo pipefail
+          mkdir -p output/samples
+          PAGES=$(pdfinfo output/mushaf-warsh-tajwid.pdf | awk '/^Pages:/ {print $2}')
+          for PAGE in 1 2 3 4 5; do
+            if [ "$PAGE" -le "$PAGES" ]; then
+              pdftoppm -f "$PAGE" -l "$PAGE" -r 300 -png -singlefile \
+                output/mushaf-warsh-tajwid.pdf "output/samples/page-$PAGE"
+            fi
+          done
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          report=[]
+          for p in sorted(Path("output/samples").glob("*.png")):
+              im=Image.open(p)
+              report.append(f"{p.name}: {im.width}x{im.height}, {im.mode}")
+          Path("output/SAMPLE-IMAGE-INFO.txt").write_text("\n".join(report)+"\n", encoding="utf-8")
+          print("\n".join(report))
+          PY
+      - name: Upload original PDF and sample inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: Warsh-Tajweed-New-PDF-Inspection
+          path: output/
+          retention-days: 14
