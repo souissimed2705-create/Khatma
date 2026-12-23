@@ -151,7 +151,7 @@ jobs:
           {
             echo "App: Khatma Quran"
             echo "Version: 1.6.4"
-            echo "Version code: 31"
+            echo "Version code: 32"
             echo "Package: com.khatma.quran"
             echo "Embedded original Warsh PDF pages: $EMBEDDED_PAGES"
             echo "APK bytes: $APK_SIZE"
@@ -165,6 +165,20 @@ jobs:
           name: Khatma-1.6.4-Verified-APK
           path: dist/
           retention-days: 14
+      - name: Publish permanent GitHub Release with direct APK download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-v1.6.4
+          name: خَتْمَة 1.6.4 — التطبيق الكامل
+          body: |
+            نسخة APK كاملة لتطبيق خَتْمَة، تتضمن مصحف ورش الأصلي وأيقونة المصحف المحدّثة وشريط الصفحة المزخرف.
+            موقعة بمفتاح التطبيق الدائم ومتوافقة كتحديث فوق النسخة السابقة.
+          files: |
+            dist/Khatma-1.6.4.apk
+            dist/SHA256SUMS.txt
+            dist/BUILD-INFO.txt
+          fail_on_unmatched_files: true
+          make_latest: true
       - name: Publish APK through EasySend (optional mirror)
         continue-on-error: true
         run: |
@@ -202,7 +216,7 @@ jobs:
           {
             echo "## خَتْمَة — 1.6.4"
             echo
-            echo "Signed APK and checksum are available in the workflow artifact."
+            echo "Signed APK and checksum are published permanently in GitHub Releases."
             echo
             echo "The original 610-page Quran PDF is embedded byte-for-byte without recompression."
             echo "Package: com.khatma.quran"
